@@ -53,39 +53,40 @@ export default function ProfileFilters() {
 
         {/* Gender */}
         <select
-          value={gender}
-          onChange={(e) => setGender(e.target.value)}
-          className="border rounded-lg p-3"
-        >
-          <option value="">All Gender</option>
-          <option value="male">Male</option>
-          <option value="female">Female</option>
-        </select>
+  value={gender}
+  onChange={(e) => setGender(e.target.value)}
+  className="border rounded-lg p-3"
+>
+  <option value="">सर्व</option>
+  <option value="Male">मुले</option>
+  <option value="Female">मुली</option>
+</select>
 
         {/* District */}
         <select
-          value={district}
-          onChange={(e) => setDistrict(e.target.value)}
-          className="border rounded-lg p-3"
-        >
-          <option value="">All District</option>
+  value={district}
+  onChange={(e) => setDistrict(e.target.value)}
+  className="border rounded-lg p-3"
+>
+  <option value="">सर्व जिल्हे</option>
 
-          {districts.map((item) => (
-            <option
-              key={item.district}
-              value={item.district}
-            >
-              {item.district}
-            </option>
-          ))}
-        </select>
+  {districts.map((item) => (
+    <option
+      key={item.district}
+      value={item.district}
+    >
+      {item.district}
+    </option>
+  ))}
+</select>
 
-        <button
-          onClick={handleSearch}
-          className="bg-pink-600 text-white rounded-lg px-5 py-3 hover:bg-pink-700"
-        >
-          Search
-        </button>
+<button
+  type="button"
+  onClick={handleSearch}
+  className="bg-pink-600 text-white rounded-lg px-5 py-3 hover:bg-pink-700"
+>
+  शोधा
+</button>
 
       </div>
     </div>
