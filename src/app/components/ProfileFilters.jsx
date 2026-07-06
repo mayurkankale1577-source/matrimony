@@ -57,9 +57,9 @@ export default function ProfileFilters() {
           onChange={(e) => setGender(e.target.value)}
           className="border rounded-lg p-3"
         >
-          <option value="">All Gender</option>
-          <option value="male">Male</option>
-          <option value="female">Female</option>
+          <option value="">सर्व</option>
+          <option value="male">मुले</option>
+          <option value="female">मुली</option>
         </select>
 
         {/* District */}
@@ -68,7 +68,7 @@ export default function ProfileFilters() {
           onChange={(e) => setDistrict(e.target.value)}
           className="border rounded-lg p-3"
         >
-          <option value="">All District</option>
+          <option value="">सर्व जिल्हे</option>
 
           {districts.map((item) => (
             <option
@@ -84,7 +84,7 @@ export default function ProfileFilters() {
           onClick={handleSearch}
           className="bg-pink-600 text-white rounded-lg px-5 py-3 hover:bg-pink-700"
         >
-          Search
+               शोधा
         </button>
 
       </div>

@@ -18,7 +18,7 @@ export default async function Navbar() {
           href="/"
           className="text-2xl font-bold text-pink-600"
         >
-          Matrimony
+        राधाकृष्ण वधूवर सूचक मंडळ
         </Link>
 
         {/* Mobile Menu */}
@@ -33,7 +33,7 @@ export default async function Navbar() {
             href="/"
             className="px-4 py-2 border rounded"
           >
-            Home
+            मुख्यपृष्ठ
           </Link>
 
           {loggedIn ? (
@@ -42,14 +42,14 @@ export default async function Navbar() {
                 href="/dashboard"
                 className="px-4 py-2 border rounded"
               >
-                Dashboard
+                डॅशबोर्ड
               </Link>
 
               <Link
                 href="/dashboard/profile"
                 className="px-4 py-2 bg-pink-600 text-white rounded"
               >
-                My Profile
+                माझे प्रोफाइल
               </Link>
             </>
           ) : (
@@ -58,14 +58,14 @@ export default async function Navbar() {
                 href="/login"
                 className="px-4 py-2 border rounded"
               >
-                Login
+               लॉगिन करा
               </Link>
 
               <Link
                 href="/register"
                 className="px-4 py-2 bg-pink-600 text-white rounded"
               >
-                Register
+                नोंदणी करा
               </Link>
             </>
           )}

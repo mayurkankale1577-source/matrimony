@@ -1,4 +1,3 @@
-
 import ProfileFilters from "@/app/components/ProfileFilters";
 import Link from "next/link";
 import { cookies } from "next/headers";
@@ -14,10 +13,10 @@ export default async function Home({ searchParams }) {
   try {
     const filters = {
       gender: params.gender || "",
-      
+
       district: params.district || "",
     };
-    
+
     profiles = await getProfiles(filters);
   } catch (error) {
     console.error("Profiles Error:", error);
@@ -39,17 +38,15 @@ export default async function Home({ searchParams }) {
     }
   }
 
-
   let isPremium = false;
 
-if (currentUser) {
-  const [rows] = await db.query(
-    "SELECT is_premium FROM users WHERE id = ?",
-    [currentUser.id]
-  );
+  if (currentUser) {
+    const [rows] = await db.query("SELECT is_premium FROM users WHERE id = ?", [
+      currentUser.id,
+    ]);
 
-  isPremium = rows[0]?.is_premium === 1;
-}
+    isPremium = rows[0]?.is_premium === 1;
+  }
   let likedIds = [];
 
   if (currentUser) {
@@ -67,20 +64,18 @@ if (currentUser) {
       <section
         className="relative h-[500px] md:h-[650px] bg-cover bg-center"
         style={{
-          backgroundImage:
-            "url('https://images.unsplash.com/photo-1516589178581-6cd7833ae3b2?q=80&w=2070&auto=format&fit=crop')",
+          backgroundImage: "url('/images/radha-krishna-hero.png')",
         }}
       >
-        <div className="absolute inset-0 bg-black/50"></div>
+        <div className="absolute inset-0 bg-black/20"></div>
 
         <div className="relative z-10 flex flex-col items-center justify-center h-full text-center px-4 text-white">
-          <h1 className="text-4xl md:text-7xl font-bold mb-6">
-            Find Your Perfect Life Partner ❤️
+          <h1 className="text-4xl md:text-6xl font-bold mb-6">
+            राधाकृष्ण मराठा पाटील वधूवर सूचक मंडळ
           </h1>
 
           <p className="text-lg md:text-2xl max-w-3xl mb-8">
-            Join thousands of verified profiles and start your journey towards a
-            happy marriage.
+            आपल्या योग्य जीवनसाथीचा शोध आजच सुरू करा
           </p>
 
           {!currentUser && (
@@ -89,19 +84,21 @@ if (currentUser) {
                 href="/register"
                 className="bg-pink-600 hover:bg-pink-700 px-8 py-3 rounded-lg font-semibold"
               >
-                Register Free
+                मोफत नोंदणी करा
               </Link>
 
               <Link
                 href="/login"
                 className="bg-white text-black hover:bg-gray-100 px-8 py-3 rounded-lg font-semibold"
               >
-                Login
+                लॉगिन करा
               </Link>
             </div>
           )}
         </div>
       </section>
+
+      {/* Stats Section */}
 
       {/* Stats Section */}
 
@@ -111,19 +108,19 @@ if (currentUser) {
             <div>
               <h3 className="text-4xl font-bold text-pink-600">10K+</h3>
 
-              <p className="text-gray-600 mt-2">Verified Profiles</p>
+              <p className="text-gray-600 mt-2">सत्यापित प्रोफाइल</p>
             </div>
 
             <div>
               <h3 className="text-4xl font-bold text-pink-600">5K+</h3>
 
-              <p className="text-gray-600 mt-2">Successful Matches</p>
+              <p className="text-gray-600 mt-2">यशस्वी विवाह जुळणी</p>
             </div>
 
             <div>
               <h3 className="text-4xl font-bold text-pink-600">2K+</h3>
 
-              <p className="text-gray-600 mt-2">Happy Marriages</p>
+              <p className="text-gray-600 mt-2">आनंदी विवाह</p>
             </div>
           </div>
         </div>
@@ -131,8 +128,8 @@ if (currentUser) {
       {/* Profiles */}
 
       <section className="max-w-6xl mx-auto px-4 py-16">
-      <ProfileFilters />
-        <h3 className="text-3xl font-bold mb-8">Latest Profiles</h3>
+        <ProfileFilters />
+        <h3 className="text-3xl font-bold mb-8">नवीन प्रोफाइल</h3>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {profiles.map((profile) => (
@@ -152,11 +149,11 @@ if (currentUser) {
               <div className="p-4">
                 <h4 className="font-bold text-lg">{profile.full_name}</h4>
 
-                <p>Birth Place: {profile.birth_place || "N/A"}</p>
+                <p>जन्मस्थान: {profile.birth_place || "माहिती उपलब्ध नाही"}</p>
 
-                <p>Education: {profile.education || "N/A"}</p>
+                <p>शिक्षण: {profile.education || "माहिती उपलब्ध नाही"}</p>
 
-                <p>Occupation: {profile.occupation || "N/A"}</p>
+                <p>व्यवसाय: {profile.occupation || "माहिती उपलब्ध नाही"}</p>
 
                 <div className="flex gap-2 mt-4">
                   {currentUser ? (
@@ -205,7 +202,7 @@ if (currentUser) {
                     href={currentUser ? `/profile/${profile.id}` : "/login"}
                     className="flex-1 min-w-[130px] bg-pink-600 text-white py-2 rounded-lg text-center hover:bg-pink-700"
                   >
-                    View Profile
+                    प्रोफाइल पहा
                   </Link>
                 </div>
               </div>
@@ -215,9 +212,11 @@ if (currentUser) {
 
         {profiles.length === 0 && (
           <div className="text-center py-10 bg-white rounded-lg shadow">
-            <h3 className="text-xl font-semibold">Profiles unavailable</h3>
+            <h3 className="text-xl font-semibold">
+              कोणतेही प्रोफाइल उपलब्ध नाही
+            </h3>
 
-            <p className="text-gray-500 mt-2">Please try again later.</p>
+            <p className="text-gray-500 mt-2">कृपया पुन्हा प्रयत्न करा.</p>
           </div>
         )}
       </section>
