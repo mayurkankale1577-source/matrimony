@@ -90,6 +90,46 @@ export default async function Dashboard() {
                 💬 Messages
               </Link>
 
+              {user.role === "admin" && (
+                <>
+                  <div className="mt-5 pt-4 border-t">
+                    <p className="text-xs font-bold text-gray-500 uppercase mb-2">
+                      Admin Management
+                    </p>
+
+                    <div className="flex flex-col gap-2">
+                      <Link
+                        href="/dashboard/admin/users"
+                        className="p-3 rounded bg-purple-50 hover:bg-purple-100"
+                      >
+                        👥 Manage Users
+                      </Link>
+
+                      <Link
+                        href="/dashboard/admin/profiles"
+                        className="p-3 rounded bg-purple-50 hover:bg-purple-100"
+                      >
+                        📋 Manage Profiles
+                      </Link>
+
+                      <Link
+                        href="/dashboard/admin/payments"
+                        className="p-3 rounded bg-purple-50 hover:bg-purple-100"
+                      >
+                        💳 Payments
+                      </Link>
+
+                      <Link
+                        href="/dashboard/admin/premium-users"
+                        className="p-3 rounded bg-purple-50 hover:bg-purple-100"
+                      >
+                        ⭐ Premium Users
+                      </Link>
+                    </div>
+                  </div>
+                </>
+              )}
+
               <LogoutButton />
             </div>
           </div>

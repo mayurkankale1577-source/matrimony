@@ -7,6 +7,7 @@ export async function getProfiles(filters = {}) {
         users.id,
         users.full_name,
         users.gender,
+        profiles.birth_place,
         profiles.district,
         profiles.occupation,
         profiles.education,
