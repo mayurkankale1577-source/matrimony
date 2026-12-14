@@ -5,14 +5,7 @@ import { verifyToken } from "@/lib/auth";
 import db from "@/lib/db";
 import { getProfiles, getLikedProfileIds } from "@/services/profile.service";
 import LikeButton from "@/app/components/LikeButton";
-
-const sampleProfiles = [
-  { id: "sample-1", full_name: "नमुना प्रोफाइल ०१", birth_place: "पुणे (डेमो)", education: "पदवी (नमुना)", occupation: "व्यवसाय (नमुना)" },
-  { id: "sample-2", full_name: "नमुना प्रोफाइल ०२", birth_place: "नाशिक (डेमो)", education: "पदव्युत्तर (नमुना)", occupation: "नोकरी (नमुना)" },
-  { id: "sample-3", full_name: "नमुना प्रोफाइल ०३", birth_place: "सातारा (डेमो)", education: "पदवी (नमुना)", occupation: "व्यवसाय (नमुना)" },
-  { id: "sample-4", full_name: "नमुना प्रोफाइल ०४", birth_place: "कोल्हापूर (डेमो)", education: "डिप्लोमा (नमुना)", occupation: "नोकरी (नमुना)" },
-  { id: "sample-5", full_name: "नमुना प्रोफाइल ०५", birth_place: "अहिल्यानगर (डेमो)", education: "पदवी (नमुना)", occupation: "व्यवसाय (नमुना)" },
-];
+import { getDemoProfiles } from "@/lib/demo-profiles";
 
 export default async function Home({ searchParams }) {
   const params = await searchParams;
@@ -48,16 +41,21 @@ export default async function Home({ searchParams }) {
 
   let isPremium = false;
 
-  if (currentUser) {
-    const [rows] = await db.query("SELECT is_premium FROM users WHERE id = ?", [
-      currentUser.id,
-    ]);
-
-    isPremium = rows[0]?.is_premium === 1;
+  if (currentUser?.isDemo) {
+    isPremium = true;
+  } else if (currentUser) {
+    try {
+      const [rows] = await db.query("SELECT is_premium FROM users WHERE id = ?", [
+        currentUser.id,
+      ]);
+      isPremium = rows[0]?.is_premium === 1;
+    } catch (error) {
+      console.error("Premium status lookup failed:", error);
+    }
   }
   let likedIds = [];
 
-  if (currentUser) {
+  if (currentUser && !currentUser.isDemo) {
     try {
       likedIds = await getLikedProfileIds(currentUser.id);
     } catch (error) {
@@ -140,7 +138,7 @@ export default async function Home({ searchParams }) {
         )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          {(profiles.length > 0 ? profiles : sampleProfiles).map((profile) => (
+          {(profiles.length > 0 ? profiles : getDemoProfiles()).map((profile) => (
             <div
               key={profile.id}
               className="bg-white rounded-lg shadow overflow-hidden"
@@ -217,9 +215,12 @@ export default async function Home({ searchParams }) {
                   </Link>
                 </div>}
                 {profiles.length === 0 && (
-                  <p className="mt-4 rounded bg-gray-100 px-3 py-2 text-xs text-gray-600">
-                    डेमो नमुना — नोंदणीकृत सदस्य नाही
-                  </p>
+                  <Link
+                    href={`/profile/${profile.id}`}
+                    className="mt-4 inline-block rounded bg-pink-600 px-4 py-2 text-sm font-semibold text-white hover:bg-pink-700"
+                  >
+                    डेमो प्रोफाइल पहा
+                  </Link>
                 )}
               </div>
             </div>

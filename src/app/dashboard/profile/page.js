@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 export default function ProfilePage() {
   const [loading, setLoading] = useState(true);
+  const [isDemo, setIsDemo] = useState(false);
 
   const [form, setForm] = useState({
     full_name: "",
@@ -52,6 +53,7 @@ export default function ProfilePage() {
       const res = await fetch("/api/profile/me");
 
       const data = await res.json();
+      setIsDemo(Boolean(data.isDemo));
 
       if (data.profile) {
         setForm({
@@ -120,6 +122,7 @@ export default function ProfilePage() {
 
   const updateProfile = async (e) => {
     e.preventDefault();
+    if (isDemo) return;
 
     const formData = new FormData();
 
@@ -164,6 +167,12 @@ export default function ProfilePage() {
       </div>
 
       <div className="p-8">
+
+        {isDemo && (
+          <div className="mb-8 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+            Cashfree review demo account — sample profile is read-only and is not saved to a database.
+          </div>
+        )}
 
        {/* Profile Photo */}
 
@@ -630,9 +639,10 @@ className="space-y-10"
 </div>
           <button
             type="submit"
-            className="w-full bg-pink-600 hover:bg-pink-700 text-white py-4 rounded-xl font-semibold text-lg"
+            disabled={isDemo}
+            className="w-full rounded-xl bg-pink-600 py-4 text-lg font-semibold text-white hover:bg-pink-700 disabled:cursor-not-allowed disabled:bg-gray-400"
           >
-              प्रोफाइल अपडेट करा
+              {isDemo ? "डेमो प्रोफाइल — फक्त पाहण्यासाठी" : "प्रोफाइल अपडेट करा"}
           </button>
         </form>
       </div>

@@ -6,7 +6,7 @@ import db from "@/lib/db";
 export async function POST(req) {
   try {
     const { email, password } = await req.json();
-    if (!email || !password) {
+    if (typeof email !== "string" || typeof password !== "string" || !email.trim() || !password) {
       return NextResponse.json(
         {
           message:
@@ -16,6 +16,52 @@ export async function POST(req) {
           status: 400,
         }
       );
+    }
+
+    const demoEmail = process.env.CASHFREE_DEMO_EMAIL?.trim().toLowerCase();
+    const demoPassword = process.env.CASHFREE_DEMO_PASSWORD;
+    const demoLoginEnabled = process.env.CASHFREE_DEMO_LOGIN_ENABLED === "true";
+
+    if (
+      demoLoginEnabled &&
+      demoEmail &&
+      demoPassword &&
+      email.trim().toLowerCase() === demoEmail &&
+      password === demoPassword
+    ) {
+      if (!process.env.JWT_SECRET) {
+        return NextResponse.json(
+          { message: "JWT Secret Missing" },
+          { status: 500 }
+        );
+      }
+
+      const token = jwt.sign(
+        {
+          id: "cashfree-review-demo",
+          email: demoEmail,
+          role: "user",
+          isDemo: true,
+          is_premium: true,
+        },
+        process.env.JWT_SECRET,
+        { expiresIn: "12h" }
+      );
+
+      const response = NextResponse.json({
+        success: true,
+        message: "Login Success",
+      });
+
+      response.cookies.set("token", token, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        maxAge: 60 * 60 * 12,
+        path: "/",
+      });
+
+      return response;
     }
 
     const [users] = await db.query(

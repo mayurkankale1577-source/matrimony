@@ -1,4 +1,5 @@
 import db from "@/lib/db";
+import { getDemoProfileById } from "@/lib/demo-profiles";
 
 export async function getProfiles(filters = {}) {
   try {
@@ -51,6 +52,11 @@ export async function getProfiles(filters = {}) {
 }
 
 export async function getProfileById(id) {
+  const demoProfile = getDemoProfileById(id);
+  if (demoProfile) {
+    return demoProfile;
+  }
+
   try {
     const [rows] = await db.query(
       `

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { verifyToken } from "@/lib/auth";
 import db from "@/lib/db";
+import { getDemoAccountProfile } from "@/lib/demo-profiles";
 
 export async function GET() {
   try {
@@ -18,6 +19,17 @@ export async function GET() {
     }
 
     const user = verifyToken(token);
+
+    if (user?.isDemo) {
+      const demoProfile = getDemoAccountProfile();
+      return NextResponse.json({
+        isDemo: true,
+        profile: {
+          ...demoProfile,
+          full_name: demoProfile.user_full_name,
+        },
+      });
+    }
 
     const [rows] = await db.query(
       `

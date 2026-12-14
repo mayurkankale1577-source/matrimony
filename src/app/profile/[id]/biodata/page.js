@@ -21,16 +21,20 @@ if (token) {
   try {
     const user = verifyToken(token);
 
-    const [rows] = await db.query(
-      `
-      SELECT is_premium
-      FROM users
-      WHERE id = ?
-      `,
-      [user.id]
-    );
+    if (user?.isDemo) {
+      isPremium = true;
+    } else {
+      const [rows] = await db.query(
+        `
+        SELECT is_premium
+        FROM users
+        WHERE id = ?
+        `,
+        [user.id]
+      );
 
-    isPremium = rows[0]?.is_premium == 1;
+      isPremium = rows[0]?.is_premium == 1;
+    }
   } catch {}
 }
 

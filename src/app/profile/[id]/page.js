@@ -32,18 +32,22 @@ export default async function ProfilePage({ params }) {
       const currentUser =
         verifyToken(token);
 
-      const [rows] =
-        await db.query(
-          `
-          SELECT is_premium
-          FROM users
-          WHERE id = ?
-          `,
-          [currentUser.id]
-        );
+      if (currentUser?.isDemo) {
+        isPremium = true;
+      } else {
+        const [rows] =
+          await db.query(
+            `
+            SELECT is_premium
+            FROM users
+            WHERE id = ?
+            `,
+            [currentUser.id]
+          );
 
-      isPremium =
-        rows[0]?.is_premium == 1;
+        isPremium =
+          rows[0]?.is_premium == 1;
+      }
     } catch {}
   }
 
@@ -51,6 +55,12 @@ export default async function ProfilePage({ params }) {
     <div className="max-w-7xl mx-auto p-6">
 
       <div className="bg-white rounded-3xl shadow-xl overflow-hidden">
+
+        {profile.isDemo && (
+          <div className="bg-amber-100 px-6 py-3 text-center text-sm font-semibold text-amber-900">
+            डेमो प्रोफाइल — ही काल्पनिक माहिती आहे; वास्तविक सदस्य नाही.
+          </div>
+        )}
 
         {/* Header */}
 
@@ -432,11 +442,11 @@ export default async function ProfilePage({ params }) {
 
           <div className="mt-12 flex flex-wrap gap-4 justify-center">
 
-            {isLoggedIn && (
+            {isLoggedIn && !profile.isDemo && (
               <LikeButton userId={profile.id} />
             )}
 
-            <Link
+            {!profile.isDemo && <Link
               href={
                 !isLoggedIn
                   ? "/login"
@@ -447,9 +457,9 @@ export default async function ProfilePage({ params }) {
               className="bg-blue-600 hover:bg-blue-700 text-white px-8 py-3 rounded-xl"
             >
               💬 Message
-            </Link>
+            </Link>}
 
-            <Link
+            {!profile.isDemo && <Link
               href={
                 !isLoggedIn
                   ? "/login"
@@ -460,9 +470,9 @@ export default async function ProfilePage({ params }) {
               className="bg-green-600 hover:bg-green-700 text-white px-8 py-3 rounded-xl"
             >
               📞 Call
-            </Link>
+            </Link>}
 
-            <Link
+            {!profile.isDemo && <Link
   href={
     !isLoggedIn
       ? "/login"
@@ -473,7 +483,7 @@ export default async function ProfilePage({ params }) {
   className="bg-purple-600 hover:bg-purple-700 text-white px-8 py-3 rounded-xl"
 >
   📄 Download Biodata
-</Link>
+</Link>}
 
           </div>
 
