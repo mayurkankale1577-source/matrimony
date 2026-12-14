@@ -5,6 +5,7 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { verifyToken } from "@/lib/auth";
 import db from "@/lib/db";
+import { getBlurredProfileImageUrl } from "@/lib/profile-image";
 
 export default async function BiodataPage({ params }) {
   const { id } = await params;
@@ -80,14 +81,23 @@ if (token) {
 
           <div className="flex justify-center">
 
-            <img
-              src={
-                profile.image_url ||
-                "https://via.placeholder.com/250"
-              }
-              alt={profile.user_full_name}
-              className="w-56 h-72 object-cover border-4 border-pink-500 rounded-lg"
-            />
+            {isPremium && profile.image_url ? (
+              <img
+                src={profile.image_url}
+                alt={profile.user_full_name}
+                className="w-56 h-72 object-cover border-4 border-pink-500 rounded-lg"
+              />
+            ) : getBlurredProfileImageUrl(profile.image_url) ? (
+              <img
+                src={getBlurredProfileImageUrl(profile.image_url)}
+                alt="Blurred profile photo"
+                className="w-56 h-72 object-cover border-4 border-pink-500 rounded-lg"
+              />
+            ) : (
+              <div className="w-56 h-72 flex items-center justify-center border-4 border-pink-500 rounded-lg bg-pink-100 text-5xl">
+                🔒
+              </div>
+            )}
 
           </div>
 

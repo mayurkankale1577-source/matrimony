@@ -3,6 +3,7 @@ import {
   getProfiles,
   getDistricts,
 } from "@/services/profile.service";
+import { getBlurredProfileImageUrl } from "@/lib/profile-image";
 
 export async function GET(request) {
   try {
@@ -25,10 +26,14 @@ export async function GET(request) {
     };
 
     const profiles = await getProfiles(filters);
+    const publicProfiles = profiles.map((profile) => ({
+      ...profile,
+      image_url: getBlurredProfileImageUrl(profile.image_url),
+    }));
 
     return NextResponse.json({
       success: true,
-      data: profiles,
+      data: publicProfiles,
     });
 
   } catch (error) {

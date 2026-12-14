@@ -6,6 +6,7 @@ import db from "@/lib/db";
 import { getProfiles, getLikedProfileIds } from "@/services/profile.service";
 import LikeButton from "@/app/components/LikeButton";
 import { getDemoProfiles } from "@/lib/demo-profiles";
+import { getBlurredProfileImageUrl } from "@/lib/profile-image";
 
 export default async function Home({ searchParams }) {
   const params = await searchParams;
@@ -144,11 +145,20 @@ export default async function Home({ searchParams }) {
               className="bg-white rounded-lg shadow overflow-hidden"
             >
               {profiles.length > 0 ? (
-                <img
-                  src={profile.image_url || "https://via.placeholder.com/500x500?text=No+Photo"}
-                  alt={profile.full_name}
-                  className="w-full h-72 object-cover object-top"
-                />
+                getBlurredProfileImageUrl(profile.image_url) ? (
+                  <img
+                    src={getBlurredProfileImageUrl(profile.image_url)}
+                    alt="Blurred profile photo"
+                    className="w-full h-72 object-cover object-top"
+                  />
+                ) : (
+                  <div
+                    className="flex h-72 items-center justify-center bg-gradient-to-br from-pink-100 to-purple-100 text-7xl text-pink-500"
+                    aria-label="Profile photo hidden for privacy"
+                  >
+                    🔒
+                  </div>
+                )
               ) : (
                 <div className="flex h-72 items-center justify-center bg-gradient-to-br from-pink-100 to-purple-100 text-7xl text-pink-500" aria-label="डेमो प्रोफाइल">
                   ♡

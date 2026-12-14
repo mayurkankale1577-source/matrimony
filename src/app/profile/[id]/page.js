@@ -4,6 +4,7 @@ import { verifyToken } from "@/lib/auth";
 import db from "@/lib/db";
 import { getProfileById } from "@/services/profile.service";
 import LikeButton from "@/app/components/LikeButton";
+import { getBlurredProfileImageUrl } from "@/lib/profile-image";
 
 export default async function ProfilePage({ params }) {
   const { id } = await params;
@@ -70,14 +71,23 @@ export default async function ProfilePage({ params }) {
 
             <div>
 
-              <img
-                src={
-                  profile.image_url ||
-                  "https://via.placeholder.com/400"
-                }
-                alt={profile.user_full_name}
-                className="w-72 h-80 object-cover rounded-2xl border-4 border-white shadow-xl"
-              />
+              {isPremium && profile.image_url ? (
+                <img
+                  src={profile.image_url}
+                  alt={profile.user_full_name}
+                  className="w-72 h-80 object-cover rounded-2xl border-4 border-white shadow-xl"
+                />
+              ) : getBlurredProfileImageUrl(profile.image_url) ? (
+                <img
+                  src={getBlurredProfileImageUrl(profile.image_url)}
+                  alt="Blurred profile photo"
+                  className="w-72 h-80 object-cover rounded-2xl border-4 border-white shadow-xl"
+                />
+              ) : (
+                <div className="w-72 h-80 flex items-center justify-center rounded-2xl border-4 border-white bg-pink-100 text-6xl">
+                  🔒
+                </div>
+              )}
 
             </div>
 
