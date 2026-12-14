@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useState } from "react";
 
 export default function ProfilePage() {
@@ -182,9 +183,12 @@ export default function ProfilePage() {
   <>
     <div className="relative">
 
-      <img
+      <Image
         src={form.image_url}
         alt="Profile"
+        width={192}
+        height={192}
+        sizes="192px"
         className="w-48 h-48 rounded-full object-cover border-4 border-pink-500 shadow-xl"
       />
 

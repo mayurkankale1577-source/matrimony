@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
 import MobileMenu from "./MobileMenu";
+import NotificationBell from "./NotificationBell";
+import { verifyToken } from "@/lib/auth";
 
 export default async function Navbar() {
   const cookieStore = await cookies();
@@ -8,7 +10,8 @@ export default async function Navbar() {
   const token =
     cookieStore.get("token")?.value;
 
-  const loggedIn = !!token;
+  const user = token ? verifyToken(token) : null;
+  const loggedIn = !!user;
 
   return (
     <nav className="bg-white shadow sticky top-0 z-50">
@@ -21,13 +24,16 @@ export default async function Navbar() {
         राधाकृष्ण वधूवर सूचक मंडळ
         </Link>
 
-        {/* Mobile Menu */}
-        <div className="md:hidden">
-          <MobileMenu loggedIn={loggedIn} />
-        </div>
+        <div className="flex items-center gap-3">
+          {loggedIn && <NotificationBell isDemo={Boolean(user?.isDemo)} />}
 
-        {/* Desktop Menu */}
-        <div className="hidden md:flex items-center gap-3">
+          {/* Mobile Menu */}
+          <div className="md:hidden">
+            <MobileMenu loggedIn={loggedIn} />
+          </div>
+
+          {/* Desktop Menu */}
+          <div className="hidden md:flex items-center gap-3">
 
           <Link
             href="/"
@@ -70,6 +76,7 @@ export default async function Navbar() {
             </>
           )}
 
+          </div>
         </div>
 
       </div>

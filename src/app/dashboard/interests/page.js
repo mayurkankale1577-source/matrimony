@@ -5,6 +5,7 @@ import {
   getInterestedInMe,
 } from "@/services/profile.service";
 import Link from "next/link";
+import Image from "next/image";
 
 export default async function InterestsPage() {
   const cookieStore =
@@ -46,14 +47,11 @@ export default async function InterestsPage() {
             className="bg-white rounded-xl shadow overflow-hidden"
           >
 
-            <img
-              src={
-                profile.image_url ||
-                "https://via.placeholder.com/400"
-              }
-              alt=""
-              className="w-full h-72 object-cover"
-            />
+            {profile.image_url ? (
+              <Image src={profile.image_url} alt="" width={480} height={384} sizes="(max-width: 768px) 100vw, 33vw" className="h-72 w-full object-cover" />
+            ) : (
+              <div className="flex h-72 items-center justify-center bg-pink-50 text-5xl text-pink-300" aria-label="No profile photo">♡</div>
+            )}
 
             <div className="p-4">
 

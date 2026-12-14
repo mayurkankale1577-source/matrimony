@@ -17,6 +17,8 @@ const geistMono = Geist_Mono({
 export const metadata = {
   title: "Matrimony",
   description: "Find Your Perfect Life Partner",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: { capable: true, title: "वधूवर मंडळ", statusBarStyle: "default" },
 };
 
 export default function RootLayout({

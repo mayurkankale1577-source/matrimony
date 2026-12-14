@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
 import { cookies } from "next/headers";
 import { verifyToken } from "@/lib/auth";
 import db from "@/lib/db";
 import cloudinary from "@/lib/cloudinary";
+import { notifyNewProfile } from "@/lib/notifications";
 
 export async function PUT(request) {
   try {
@@ -381,6 +383,11 @@ WHERE user_id = ?
         );
       }
     }
+
+    await notifyNewProfile(user.id, full_name).catch((error) => {
+      console.error("New profile notification failed:", error.code || error.message);
+    });
+    revalidateTag("public-profiles", { expire: 0 });
 
     return NextResponse.json({
       success: true,

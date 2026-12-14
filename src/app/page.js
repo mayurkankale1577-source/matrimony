@@ -1,5 +1,6 @@
 import ProfileFilters from "@/app/components/ProfileFilters";
 import Link from "next/link";
+import Image from "next/image";
 import { cookies } from "next/headers";
 import { verifyToken } from "@/lib/auth";
 import db from "@/lib/db";
@@ -146,9 +147,12 @@ export default async function Home({ searchParams }) {
             >
               {profiles.length > 0 ? (
                 getBlurredProfileImageUrl(profile.image_url) ? (
-                  <img
+                  <Image
                     src={getBlurredProfileImageUrl(profile.image_url)}
                     alt="Blurred profile photo"
+                    width={640}
+                    height={480}
+                    sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
                     className="w-full h-72 object-cover object-top"
                   />
                 ) : (

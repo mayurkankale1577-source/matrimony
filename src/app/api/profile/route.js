@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
 import { cookies } from "next/headers";
 import jwt from "jsonwebtoken";
 
 import db from "@/lib/db";
 import cloudinary from "@/lib/cloudinary";
+import { notifyNewProfile } from "@/lib/notifications";
 
 export async function POST(request) {
   try {
@@ -118,6 +120,11 @@ export async function POST(request) {
         ]
       );
     }
+
+    await notifyNewProfile(userId, full_name).catch((error) => {
+      console.error("New profile notification failed:", error.code || error.message);
+    });
+    revalidateTag("public-profiles", { expire: 0 });
 
     return NextResponse.json({
       success: true,

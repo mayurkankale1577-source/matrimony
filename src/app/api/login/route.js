@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import db from "@/lib/db";
+import { notifyAdmins } from "@/lib/notifications";
 
 export async function POST(req) {
   try {
@@ -91,7 +92,7 @@ export async function POST(req) {
         { status: 401 }
       );
     }
-    
+
     if (!process.env.JWT_SECRET) {
       return NextResponse.json(
         {
@@ -118,6 +119,16 @@ export async function POST(req) {
     const response = NextResponse.json({
       success: true,
       message: "Login Success",
+    });
+
+    await notifyAdmins({
+      eventKey: `user-login-${user.id}-${Date.now()}`,
+      type: "user_login",
+      title: "नवीन लॉगिन",
+      body: `${user.email} यांनी Matrimony मध्ये लॉगिन केले.`,
+      href: "/dashboard/admin/users",
+    }, user.id).catch((error) => {
+      console.error("Login notification failed:", error.code || error.message);
     });
 
     response.cookies.set("token", token, {

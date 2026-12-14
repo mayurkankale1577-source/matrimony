@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import { cookies } from "next/headers";
 import { verifyToken } from "@/lib/auth";
 import db from "@/lib/db";
@@ -72,15 +73,21 @@ export default async function ProfilePage({ params }) {
             <div>
 
               {isPremium && profile.image_url ? (
-                <img
+                <Image
                   src={profile.image_url}
                   alt={profile.user_full_name}
+                  width={288}
+                  height={320}
+                  sizes="(max-width: 768px) 100vw, 288px"
                   className="w-72 h-80 object-cover rounded-2xl border-4 border-white shadow-xl"
                 />
               ) : getBlurredProfileImageUrl(profile.image_url) ? (
-                <img
+                <Image
                   src={getBlurredProfileImageUrl(profile.image_url)}
                   alt="Blurred profile photo"
+                  width={288}
+                  height={320}
+                  sizes="(max-width: 768px) 100vw, 288px"
                   className="w-72 h-80 object-cover rounded-2xl border-4 border-white shadow-xl"
                 />
               ) : (

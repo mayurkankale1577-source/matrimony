@@ -1,0 +1,19 @@
+{
+  "id": "/",
+  "name": "राधाकृष्ण वधूवर सूचक मंडळ",
+  "short_name": "वधूवर मंडळ",
+  "description": "Matrimony profile updates and notifications",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#db2777",
+  "icons": [
+    {
+      "src": "/icons/notification.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

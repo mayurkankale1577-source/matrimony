@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -80,6 +81,11 @@ if (res.ok) {
                 setPassword(e.target.value)
               }
             />
+            <div className="mt-2 text-right">
+              <Link href="/forgot-password" className="text-sm font-semibold text-pink-600 hover:underline">
+                Forgot password?
+              </Link>
+            </div>
           </div>
   
           <button

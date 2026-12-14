@@ -1,5 +1,6 @@
  
 import PrintButton from "@/app/components/PrintButton";
+import Image from "next/image";
 import { getProfileById } from "@/services/profile.service";
 import Link from "next/link";
 import { cookies } from "next/headers";
@@ -82,15 +83,21 @@ if (token) {
           <div className="flex justify-center">
 
             {isPremium && profile.image_url ? (
-              <img
+              <Image
                 src={profile.image_url}
                 alt={profile.user_full_name}
+                width={224}
+                height={288}
+                sizes="224px"
                 className="w-56 h-72 object-cover border-4 border-pink-500 rounded-lg"
               />
             ) : getBlurredProfileImageUrl(profile.image_url) ? (
-              <img
+              <Image
                 src={getBlurredProfileImageUrl(profile.image_url)}
                 alt="Blurred profile photo"
+                width={224}
+                height={288}
+                sizes="224px"
                 className="w-56 h-72 object-cover border-4 border-pink-500 rounded-lg"
               />
             ) : (

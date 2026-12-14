@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { verifyToken } from "@/lib/auth";
 import db from "@/lib/db";
+import Image from "next/image";
 
 export default async function LikesPage() {
   const cookieStore = await cookies();
@@ -56,11 +57,11 @@ export default async function LikesPage() {
               key={profile.id}
               className="bg-white rounded-xl shadow overflow-hidden"
             >
-              <img
-                src={profile.image_url || "https://via.placeholder.com/400"}
-                alt=""
-                className="w-full h-64 object-cover"
-              />
+              {profile.image_url ? (
+                <Image src={profile.image_url} alt="" width={480} height={320} sizes="(max-width: 768px) 100vw, 33vw" className="h-64 w-full object-cover" />
+              ) : (
+                <div className="flex h-64 items-center justify-center bg-pink-50 text-5xl text-pink-300" aria-label="No profile photo">♡</div>
+              )}
 
               <div className="p-4">
                 <h2 className="font-bold text-xl">{profile.full_name}</h2>

@@ -1,8 +1,9 @@
 import db from "@/lib/db";
 import { getDemoProfileById } from "@/lib/demo-profiles";
+import { unstable_cache } from "next/cache";
 
-export async function getProfiles(filters = {}) {
-  try {
+const getCachedProfiles = unstable_cache(
+  async (gender, district) => {
     let sql = `
       SELECT
         users.id,
@@ -13,40 +14,50 @@ export async function getProfiles(filters = {}) {
         profiles.occupation,
         profiles.education,
         photos.image_url
-
       FROM users
-
-      INNER JOIN profiles
-        ON users.id = profiles.user_id
-
-      LEFT JOIN photos
-        ON users.id = photos.user_id
-        AND photos.is_primary = 1
-
+      INNER JOIN profiles ON users.id = profiles.user_id
+      LEFT JOIN photos ON users.id = photos.user_id AND photos.is_primary = 1
       WHERE 1=1
     `;
-
     const params = [];
-
-    if (filters.gender) {
-      sql += ` AND users.gender = ?`;
-      params.push(filters.gender);
+    if (gender) {
+      sql += " AND users.gender = ?";
+      params.push(gender);
     }
-
-     
-
-    if (filters.district) {
-      sql += ` AND profiles.district = ?`;
-      params.push(filters.district);
+    if (district) {
+      sql += " AND profiles.district = ?";
+      params.push(district);
     }
-
-    sql += ` ORDER BY users.id DESC`;
-
+    sql += " ORDER BY users.id DESC";
     const [rows] = await db.query(sql, params);
-
     return rows;
+  },
+  ["public-profile-list-v1"],
+  { revalidate: 300, tags: ["public-profiles"] }
+);
+
+const getCachedDistricts = unstable_cache(
+  async () => {
+    const [rows] = await db.query(`
+      SELECT DISTINCT district
+      FROM profiles
+      WHERE district IS NOT NULL
+      AND district <> ''
+      ORDER BY district
+    `);
+    return rows;
+  },
+  ["profile-districts-v1"],
+  { revalidate: 3600, tags: ["public-profiles"] }
+);
+
+export async function getProfiles(filters = {}) {
+  try {
+    const gender = String(filters.gender || "").trim().slice(0, 30);
+    const district = String(filters.district || "").trim().slice(0, 100);
+    return await getCachedProfiles(gender, district);
   } catch (error) {
-    console.error("getProfiles Error:", error);
+    console.error("getProfiles Error:", error.code || error.message);
     return [];
   }
 }
@@ -186,15 +197,7 @@ export async function getLikedProfileIds(
 }
 export async function getDistricts() {
   try {
-    const [rows] = await db.query(`
-      SELECT DISTINCT district
-      FROM profiles
-      WHERE district IS NOT NULL
-      AND district <> ''
-      ORDER BY district
-    `);
-
-    return rows;
+    return await getCachedDistricts();
   } catch (error) {
     console.error(error);
     return [];

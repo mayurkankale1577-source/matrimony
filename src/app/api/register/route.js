@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import db from "@/lib/db";
+import { notifyNewProfile } from "@/lib/notifications";
 
 export async function POST(request) {
   try {
@@ -65,6 +66,10 @@ export async function POST(request) {
       `,
       [result.insertId]
     );
+
+    await notifyNewProfile(result.insertId, full_name).catch((error) => {
+      console.error("New profile notification failed:", error.code || error.message);
+    });
 
     return NextResponse.json({
       success: true,
