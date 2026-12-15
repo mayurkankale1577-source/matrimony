@@ -6,6 +6,7 @@ import { verifyToken } from "@/lib/auth";
 import { getContactState } from "@/lib/contact-access";
 import { getMessages, getUserById, markMessagesSeen } from "@/services/message.service";
 import ChatBox from "@/app/components/ChatBox";
+import { hasActivePremium } from "@/services/user.service";
 
 function ChatNotice({ title, description }) {
   return (
@@ -41,9 +42,9 @@ export default async function ChatPage({ params }) {
   let isPremium = false;
   let accountExists = false;
   try {
-    const [userRows] = await db.query("SELECT is_premium FROM users WHERE id = ? LIMIT 1", [currentUser.id]);
+    const [userRows] = await db.query("SELECT is_premium, (premium_expiry IS NULL OR premium_expiry >= NOW()) AS premium_active FROM users WHERE id = ? LIMIT 1", [currentUser.id]);
     accountExists = userRows.length > 0;
-    isPremium = userRows[0]?.is_premium === 1;
+    isPremium = hasActivePremium(userRows[0]);
   } catch (error) {
     console.error("Chat access check failed:", error.code || error.message);
     return <ChatNotice title="Chat is temporarily unavailable" description="We could not connect to the messaging service. Your account is safe; please try again later." />;

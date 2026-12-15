@@ -1,11 +1,15 @@
 import AdminUsersTable from "../_components/AdminUsersTable";
-import { getAllUsers } from "@/services/user.service";
+import { getAllUsers, getAdminAccountSummary } from "@/services/user.service";
+import Link from "next/link";
 
 export default async function AdminUsersPage({ searchParams }) {
   const params = await searchParams;
   const requestedPage = Number(params?.page) || 1;
   const search = typeof params?.q === "string" ? params.q.trim().slice(0, 100) : "";
-  const result = await getAllUsers(requestedPage, 10, search);
+  const [result, accountSummary] = await Promise.all([
+    getAllUsers(requestedPage, 10, search),
+    getAdminAccountSummary(),
+  ]);
   const adminCount = result.users.filter((user) => user.role === "admin").length;
   const memberCount = result.users.length - adminCount;
 
@@ -23,16 +27,20 @@ export default async function AdminUsersPage({ searchParams }) {
         </div>
       </header>
 
-      <section aria-label="User account summary" className="grid gap-4 sm:grid-cols-3">
-        <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <section aria-label="User account summary" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <article className="rounded-2xl border border-slate-200 bg-white p-5 text-center shadow-sm">
           <p className="text-sm text-slate-500">Total matching</p>
           <p className="mt-2 text-3xl font-bold text-slate-900">{result.total}</p>
         </article>
-        <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <article className="rounded-2xl border border-slate-200 bg-white p-5 text-center shadow-sm">
           <p className="text-sm text-slate-500">Members on this page</p>
           <p className="mt-2 text-3xl font-bold text-slate-900">{memberCount}</p>
         </article>
-        <article className="rounded-2xl border border-violet-100 bg-violet-50 p-5 shadow-sm">
+        <article className="rounded-2xl border border-amber-100 bg-amber-50 p-5 text-center shadow-sm">
+          <p className="text-sm text-amber-800">Active Premium users</p>
+          <p className="mt-2 text-3xl font-bold text-amber-950">{accountSummary.premiumUsers}</p>
+        </article>
+        <article className="rounded-2xl border border-violet-100 bg-violet-50 p-5 text-center shadow-sm">
           <p className="text-sm text-violet-700">Protected admins on this page</p>
           <p className="mt-2 text-3xl font-bold text-violet-950">{adminCount}</p>
         </article>
@@ -45,6 +53,10 @@ export default async function AdminUsersPage({ searchParams }) {
         totalPages={result.totalPages}
         search={search}
       />
+      <Link href="/dashboard" className="inline-flex items-center gap-2 rounded-lg px-1 py-2 text-sm font-medium text-slate-600 transition hover:text-pink-700 focus:outline-none focus:ring-2 focus:ring-pink-300">
+        <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" className="size-4"><path d="M12.5 4.5 7 10l5.5 5.5M7.5 10H17" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>
+        Back to dashboard
+      </Link>
       </div>
     </main>
   );

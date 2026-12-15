@@ -5,6 +5,7 @@ import { sendMessage } from "@/services/message.service";
 import { getContactState } from "@/lib/contact-access";
 import { isMessageEncryptionConfigured } from "@/lib/message-encryption";
 import db from "@/lib/db";
+import { hasActivePremium } from "@/services/user.service";
 
 export async function POST(request) {
   try {
@@ -70,8 +71,8 @@ export async function POST(request) {
       );
     }
 
-    const [senderRows] = await db.query("SELECT is_premium FROM users WHERE id = ? LIMIT 1", [user.id]);
-    if (senderRows[0]?.is_premium !== 1) {
+    const [senderRows] = await db.query("SELECT is_premium, (premium_expiry IS NULL OR premium_expiry >= NOW()) AS premium_active FROM users WHERE id = ? LIMIT 1", [user.id]);
+    if (!hasActivePremium(senderRows[0])) {
       return NextResponse.json({ message: "Premium membership is required to send messages." }, { status: 403 });
     }
     const [targetRows] = await db.query("SELECT visibility FROM profiles WHERE user_id = ? LIMIT 1", [targetId]);

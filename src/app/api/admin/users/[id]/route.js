@@ -4,6 +4,73 @@ import db from "@/lib/db";
 import cloudinary from "@/lib/cloudinary";
 import { getCurrentAdmin } from "@/lib/admin-auth";
 
+async function authorizeAdminRequest(request) {
+  const origin = request.headers.get("origin");
+  const host = request.headers.get("x-forwarded-host") || request.headers.get("host");
+  let originHost = "";
+  try {
+    originHost = origin ? new URL(origin).host : "";
+  } catch {
+    originHost = "";
+  }
+  if (!host || !originHost || originHost.toLowerCase() !== host.toLowerCase()) {
+    return { response: NextResponse.json({ message: "Request origin could not be verified." }, { status: 403 }) };
+  }
+  try {
+    const admin = await getCurrentAdmin();
+    if (!admin) return { response: NextResponse.json({ message: "Admin access required." }, { status: 403 }) };
+    return { admin };
+  } catch (error) {
+    console.error("Admin user action authorization failed:", error.code || error.message);
+    return { response: NextResponse.json({ message: "Could not verify admin access." }, { status: 503 }) };
+  }
+}
+
+export async function POST(request, { params }) {
+  const authorization = await authorizeAdminRequest(request);
+  if (authorization.response) return authorization.response;
+
+  const { id: rawId } = await params;
+  const userId = Number(rawId);
+  if (!Number.isSafeInteger(userId) || userId < 1) {
+    return NextResponse.json({ message: "Invalid user ID." }, { status: 400 });
+  }
+
+  let payload;
+  try {
+    payload = await request.json();
+  } catch {
+    return NextResponse.json({ message: "Invalid request body." }, { status: 400 });
+  }
+  if (payload?.action !== "grant_premium") {
+    return NextResponse.json({ message: "Unsupported user action." }, { status: 400 });
+  }
+
+  try {
+    const [result] = await db.query(
+      `UPDATE users
+       SET is_premium = 1,
+           premium_expiry = DATE_ADD(
+             GREATEST(COALESCE(premium_expiry, CURRENT_DATE()), CURRENT_DATE()),
+             INTERVAL 12 MONTH
+           )
+       WHERE id = ? AND role <> 'admin'`,
+      [userId]
+    );
+    if (!result.affectedRows) {
+      const [rows] = await db.query("SELECT id, role FROM users WHERE id = ? LIMIT 1", [userId]);
+      if (!rows.length) return NextResponse.json({ message: "User not found." }, { status: 404 });
+      return NextResponse.json({ message: "Premium cannot be granted to an admin account here." }, { status: 403 });
+    }
+
+    const [rows] = await db.query("SELECT premium_expiry FROM users WHERE id = ? LIMIT 1", [userId]);
+    return NextResponse.json({ success: true, message: "12 months of Premium access granted.", premiumExpiry: rows[0]?.premium_expiry || null });
+  } catch (error) {
+    console.error("Admin Premium grant failed:", error.code || error.message);
+    return NextResponse.json({ message: "Could not grant Premium. Check the database setup and try again." }, { status: 500 });
+  }
+}
+
 const RELATED_COLUMNS = {
   interests: ["user_id", "from_user_id", "to_user_id", "sender_id", "receiver_id"],
   likes: ["user_id", "from_user_id", "to_user_id"],
@@ -41,26 +108,9 @@ function getCloudinaryPublicId(imageUrl) {
 }
 
 export async function DELETE(request, { params }) {
-  const origin = request.headers.get("origin");
-  const host = request.headers.get("x-forwarded-host") || request.headers.get("host");
-  let originHost = "";
-  try {
-    originHost = origin ? new URL(origin).host : "";
-  } catch {
-    originHost = "";
-  }
-  if (!host || !originHost || originHost.toLowerCase() !== host.toLowerCase()) {
-    return NextResponse.json({ message: "Request origin could not be verified." }, { status: 403 });
-  }
-
-  let admin;
-  try {
-    admin = await getCurrentAdmin();
-  } catch (error) {
-    console.error("Admin delete authorization failed:", error.code || error.message);
-    return NextResponse.json({ message: "Could not verify admin access." }, { status: 503 });
-  }
-  if (!admin) return NextResponse.json({ message: "Admin access required." }, { status: 403 });
+  const authorization = await authorizeAdminRequest(request);
+  if (authorization.response) return authorization.response;
+  const { admin } = authorization;
 
   const { id: rawId } = await params;
   const userId = Number(rawId);

@@ -26,7 +26,9 @@ function PaginationArrow({ direction }) {
 export default function AdminUsersTable({ users, total, page, totalPages, search }) {
   const router = useRouter();
   const [selectedUser, setSelectedUser] = useState(null);
+  const [premiumUser, setPremiumUser] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [premiumBusy, setPremiumBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
@@ -49,6 +51,30 @@ export default function AdminUsersTable({ users, total, page, totalPages, search
       setError(requestError.message);
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function grantPremium() {
+    if (!premiumUser || premiumBusy) return;
+    setPremiumBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const response = await fetch(`/api/admin/users/${premiumUser.id}`, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "grant_premium" }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.message || "Could not grant Premium.");
+      setMessage(`${result.message} ${premiumUser.full_name || premiumUser.email}`);
+      setPremiumUser(null);
+      router.refresh();
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setPremiumBusy(false);
     }
   }
 
@@ -96,6 +122,8 @@ export default function AdminUsersTable({ users, total, page, totalPages, search
             <tbody className="divide-y divide-slate-100">
               {users.map((user) => {
                 const isAdmin = user.role === "admin";
+                const hasPremium = Number(user.is_premium) === 1;
+                const isPremiumActive = hasPremium && Number(user.premium_active) === 1;
                 return (
                   <tr key={user.id} className="transition hover:bg-slate-50/80">
                     <td className="px-5 py-4">
@@ -109,8 +137,8 @@ export default function AdminUsersTable({ users, total, page, totalPages, search
                       </span>
                     </td>
                     <td className="px-5 py-4">
-                      <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${user.is_premium ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-500"}`}>
-                        {user.is_premium ? "Premium" : "Free"}
+                      <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${isPremiumActive ? "bg-amber-100 text-amber-800" : hasPremium ? "bg-orange-100 text-orange-800" : "bg-slate-100 text-slate-500"}`}>
+                        {isPremiumActive ? "Premium" : hasPremium ? "Expired" : "Free"}
                       </span>
                     </td>
                     <td className="px-5 py-4 text-slate-600">{joinedDate(user.created_at)}</td>
@@ -118,9 +146,14 @@ export default function AdminUsersTable({ users, total, page, totalPages, search
                       {isAdmin ? (
                         <span className="text-xs text-slate-400">Protected</span>
                       ) : (
-                        <button onClick={() => { setError(""); setSelectedUser(user); }} className="rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-700 transition hover:border-red-300 hover:bg-red-50">
-                          Delete user
-                        </button>
+                        <div className="flex justify-end gap-2">
+                          <button onClick={() => { setError(""); setPremiumUser(user); }} className="cursor-pointer rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 transition hover:bg-amber-100">
+                            {isPremiumActive ? "Extend 12 months" : "Give 12 months Premium"}
+                          </button>
+                          <button onClick={() => { setError(""); setSelectedUser(user); }} className="cursor-pointer rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-700 transition hover:border-red-300 hover:bg-red-50">
+                            Delete user
+                          </button>
+                        </div>
                       )}
                     </td>
                   </tr>
@@ -133,9 +166,9 @@ export default function AdminUsersTable({ users, total, page, totalPages, search
           </table>
         </div>
 
-        <div className="flex flex-col gap-3 border-t border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm text-slate-500">{total} account{total === 1 ? "" : "s"} found</p>
-          {totalPages > 1 && <nav aria-label="User pages" className="flex items-center justify-end gap-2">
+        <div className="grid grid-cols-1 gap-3 border-t border-slate-100 px-5 py-4 sm:grid-cols-3 sm:items-center">
+          <p className="text-center text-sm text-slate-500 sm:text-left">{total} account{total === 1 ? "" : "s"} found</p>
+          {totalPages > 1 ? <nav aria-label="User pages" className="flex items-center justify-center gap-2">
             {page > 1 ? (
               <Link aria-label="Previous page" href={pageHref(page - 1)} className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-slate-200 px-3 text-sm font-medium text-slate-700 transition hover:bg-slate-50">
                 <PaginationArrow direction="left" /><span className="hidden sm:inline">Previous</span>
@@ -155,7 +188,8 @@ export default function AdminUsersTable({ users, total, page, totalPages, search
                 <span className="hidden sm:inline">Next</span><PaginationArrow direction="right" />
               </span>
             )}
-          </nav>}
+          </nav> : <span className="hidden sm:block" aria-hidden="true" />}
+          <span className="hidden sm:block" aria-hidden="true" />
         </div>
       </section>
 
@@ -167,6 +201,20 @@ export default function AdminUsersTable({ users, total, page, totalPages, search
           <div className="mt-6 flex justify-end gap-3">
             <button disabled={busy} onClick={() => setSelectedUser(null)} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 disabled:opacity-50">Cancel</button>
             <button disabled={busy} onClick={deleteUser} className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60">{busy ? "Deleting…" : "Delete account"}</button>
+          </div>
+        </section>
+      </div>}
+
+      {premiumUser && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !premiumBusy) setPremiumUser(null); }}>
+        <section role="dialog" aria-modal="true" aria-labelledby="grant-premium-title" className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+          <div className="mb-4 flex size-11 items-center justify-center rounded-full bg-amber-100 text-xl" aria-hidden="true">★</div>
+          <h2 id="grant-premium-title" className="text-xl font-bold text-slate-900">Grant Premium access?</h2>
+          <p className="mt-2 text-sm leading-6 text-slate-600">
+            <strong>{premiumUser.full_name || premiumUser.email}</strong> will receive 12 months of Premium access. If they already have an unexpired membership, 12 months will be added to its expiry date. No payment will be collected.
+          </p>
+          <div className="mt-6 flex justify-end gap-3">
+            <button disabled={premiumBusy} onClick={() => setPremiumUser(null)} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 disabled:opacity-50">Cancel</button>
+            <button disabled={premiumBusy} onClick={grantPremium} className="rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-600 disabled:opacity-60">{premiumBusy ? "Saving…" : "Grant 12 months"}</button>
           </div>
         </section>
       </div>}

@@ -1,12 +1,16 @@
 import db from "@/lib/db";
 
+export function hasActivePremium(user) {
+  return Number(user?.is_premium) === 1 && Number(user?.premium_active ?? 1) === 1;
+}
+
 export async function isPremium(userId) {
   const [rows] = await db.query(
-    "SELECT is_premium FROM users WHERE id = ?",
+    "SELECT is_premium, (premium_expiry IS NULL OR premium_expiry >= NOW()) AS premium_active FROM users WHERE id = ?",
     [userId]
   );
 
-  return rows[0]?.is_premium === 1;
+  return hasActivePremium(rows[0]);
 }
 
 export async function getAllUsers(page = 1, limit = 10, search = "") {
@@ -36,6 +40,7 @@ export async function getAllUsers(page = 1, limit = 10, search = "") {
         role,
         is_premium,
         premium_expiry,
+        (premium_expiry IS NULL OR premium_expiry >= NOW()) AS premium_active,
         created_at
       FROM users
       ${where}
@@ -140,7 +145,7 @@ export async function getAdminAccountSummary() {
   try {
     const [rows] = await db.query(
       `SELECT COUNT(*) AS totalUsers,
-              SUM(CASE WHEN is_premium = 1 THEN 1 ELSE 0 END) AS premiumUsers
+              SUM(CASE WHEN is_premium = 1 AND (premium_expiry IS NULL OR premium_expiry >= NOW()) THEN 1 ELSE 0 END) AS premiumUsers
        FROM users`
     );
     return {

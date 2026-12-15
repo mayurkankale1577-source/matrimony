@@ -7,6 +7,7 @@ import { getProfilesPage, getLikedProfileIds } from "@/services/profile.service"
 import ProfileGrid from "@/app/components/ProfileGrid";
 import { getDemoProfiles } from "@/lib/demo-profiles";
 import { getBlurredProfileImageUrl } from "@/lib/profile-image";
+import { hasActivePremium } from "@/services/user.service";
 
 export default async function Home({ searchParams }) {
   const params = await searchParams;
@@ -58,10 +59,10 @@ export default async function Home({ searchParams }) {
 
   if (currentUser && !currentUser.isDemo) {
     try {
-      const [rows] = await db.query("SELECT is_premium FROM users WHERE id = ?", [
+      const [rows] = await db.query("SELECT is_premium, (premium_expiry IS NULL OR premium_expiry >= NOW()) AS premium_active FROM users WHERE id = ?", [
         currentUser.id,
       ]);
-      isPremium = Number(rows[0]?.is_premium) === 1;
+      isPremium = hasActivePremium(rows[0]);
     } catch (error) {
       console.error("Premium status lookup failed:", error);
     }

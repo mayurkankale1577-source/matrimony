@@ -7,6 +7,7 @@ import { cookies } from "next/headers";
 import { verifyToken } from "@/lib/auth";
 import db from "@/lib/db";
 import { getBlurredProfileImageUrl } from "@/lib/profile-image";
+import { hasActivePremium } from "@/services/user.service";
 import { getContactState } from "@/lib/contact-access";
 
 function casteLabel(value) {
@@ -34,14 +35,14 @@ if (token) {
     } else {
       const [rows] = await db.query(
         `
-        SELECT is_premium
+        SELECT is_premium, (premium_expiry IS NULL OR premium_expiry >= NOW()) AS premium_active
         FROM users
         WHERE id = ?
         `,
         [viewer.id]
       );
 
-      isPremium = rows[0]?.is_premium == 1;
+      isPremium = hasActivePremium(rows[0]);
     }
   } catch {}
 }

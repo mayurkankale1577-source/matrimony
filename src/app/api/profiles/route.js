@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { verifyToken } from "@/lib/auth";
 import db from "@/lib/db";
+import { hasActivePremium } from "@/services/user.service";
 import {
   getProfiles,
   getProfilesPage,
@@ -38,8 +39,8 @@ export async function GET(request) {
       try {
         user = verifyToken(token);
         if (user?.id && !user.isDemo) {
-          const [rows] = await db.query("SELECT is_premium FROM users WHERE id = ?", [user.id]);
-          isPremium = Number(rows[0]?.is_premium) === 1;
+          const [rows] = await db.query("SELECT is_premium, (premium_expiry IS NULL OR premium_expiry >= NOW()) AS premium_active FROM users WHERE id = ?", [user.id]);
+          isPremium = hasActivePremium(rows[0]);
         }
       } catch (error) {
         console.error("Profile listing membership lookup failed:", error.code || error.message);

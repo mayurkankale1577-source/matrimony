@@ -23,7 +23,7 @@ export default function AdminPagination({ currentPage, totalPages, basePath, que
   nextParams.set("page", String(currentPage + 1));
 
   return (
-    <nav aria-label="Profile pages" className="flex items-center justify-end gap-2">
+    <nav aria-label="Profile pages" className="flex items-center justify-center gap-2">
       {currentPage > 1 ? (
         <Link href={`${basePath}?${previousParams}`} aria-label="Previous page" className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50">
           <Arrow direction="left" /><span className="hidden sm:inline">Previous</span>

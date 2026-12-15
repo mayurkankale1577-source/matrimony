@@ -9,6 +9,7 @@ import MemberContactActions from "@/app/components/MemberContactActions";
 import { getContactState } from "@/lib/contact-access";
 import { getBlurredProfileImageUrl } from "@/lib/profile-image";
 import { getProfileForLabel } from "@/lib/profile-for";
+import { hasActivePremium } from "@/services/user.service";
 
 function casteLabel(value) {
   return ({ "Maratha Patil": "मराठा पाटील", Deshmukh: "देशमुख" })[value] || value || "-";
@@ -44,15 +45,14 @@ export default async function ProfilePage({ params }) {
         const [rows] =
           await db.query(
             `
-            SELECT is_premium
+            SELECT is_premium, (premium_expiry IS NULL OR premium_expiry >= NOW()) AS premium_active
             FROM users
             WHERE id = ?
             `,
             [currentUser.id]
           );
 
-        isPremium =
-          rows[0]?.is_premium == 1;
+        isPremium = hasActivePremium(rows[0]);
       }
     } catch {}
   }

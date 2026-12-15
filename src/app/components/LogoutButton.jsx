@@ -12,7 +12,7 @@ export default function LogoutButton() {
   return (
     <button
       onClick={handleLogout}
-      className="p-3 rounded bg-red-100 hover:bg-red-200 text-left"
+      className="cursor-pointer rounded bg-red-100 p-3 text-left hover:bg-red-200"
     >
       🚪 Logout
     </button>

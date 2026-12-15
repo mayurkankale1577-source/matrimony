@@ -81,9 +81,12 @@ export default async function AdminProfilesPage({ searchParams }) {
           </table>
         </div>
 
-        <div className="flex flex-col gap-3 border-t border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm text-slate-500">Showing {result.profiles.length} of {result.total} profiles</p>
-          <AdminPagination currentPage={result.currentPage} totalPages={result.totalPages} basePath="/dashboard/admin/profiles" query={query} />
+        <div className="grid grid-cols-1 gap-3 border-t border-slate-100 px-5 py-4 sm:grid-cols-3 sm:items-center">
+          <p className="text-center text-sm text-slate-500 sm:text-left">Showing {result.profiles.length} of {result.total} profiles</p>
+          <div className="justify-self-center">
+            <AdminPagination currentPage={result.currentPage} totalPages={result.totalPages} basePath="/dashboard/admin/profiles" query={query} />
+          </div>
+          <span className="hidden sm:block" aria-hidden="true" />
         </div>
       </section>
 
