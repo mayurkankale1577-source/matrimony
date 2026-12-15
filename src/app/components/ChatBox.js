@@ -11,11 +11,15 @@ export default function ChatBox({
   const [loading, setLoading] =
     useState(false);
 
+  const [statusMessage, setStatusMessage] =
+    useState("");
+
   const sendMessage = async () => {
     if (!message.trim()) return;
 
     try {
       setLoading(true);
+      setStatusMessage("");
 
       const res = await fetch(
         "/api/messages/send",
@@ -39,11 +43,11 @@ export default function ChatBox({
         setMessage("");
         window.location.reload();
       } else {
-        alert(data.message);
+        setStatusMessage(data.message || "Message could not be sent. Please try again later.");
       }
     } catch (error) {
       console.log(error);
-      alert("Error sending message");
+      setStatusMessage("Messaging is temporarily unavailable. Please try again later.");
     } finally {
       setLoading(false);
     }
@@ -58,6 +62,7 @@ export default function ChatBox({
 
   return (
     <div className="border-t bg-white p-4 sticky bottom-0">
+      {statusMessage && <p role="status" className="mb-3 text-sm text-amber-700">{statusMessage}</p>}
       <div className="flex items-center gap-3">
         <input
           type="text"
@@ -67,6 +72,8 @@ export default function ChatBox({
           }
           onKeyDown={handleKeyDown}
           placeholder="💬 Type your message..."
+          aria-label="Type your message"
+          disabled={loading}
           className="flex-1 border border-gray-300 rounded-full px-5 py-3 outline-none focus:border-pink-500 focus:ring-2 focus:ring-pink-200"
         />
 

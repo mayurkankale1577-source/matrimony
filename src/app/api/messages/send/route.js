@@ -36,6 +36,13 @@ export async function POST(request) {
       );
     }
 
+    if (!user) {
+      return NextResponse.json({ message: "Please sign in again." }, { status: 401 });
+    }
+    if (user.isDemo) {
+      return NextResponse.json({ message: "Messages are not saved in the review demo." }, { status: 403 });
+    }
+
     const {
       receiverId,
       message,
@@ -78,11 +85,10 @@ export async function POST(request) {
     if (!result) {
       return NextResponse.json(
         {
-          message:
-            "Failed to send message",
+          message: "Messaging is temporarily unavailable. Please try again later.",
         },
         {
-          status: 500,
+          status: 503,
         }
       );
     }

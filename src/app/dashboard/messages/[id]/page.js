@@ -1,184 +1,108 @@
-
-import db from "@/lib/db";
+import Link from "next/link";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import {
-    getMessages,
-    markMessagesSeen,
-    getUserById,
-  } from "@/services/message.service";
-  
-  import { cookies } from "next/headers";
-  import { verifyToken } from "@/lib/auth";
-  import ChatBox from "@/app/components/ChatBox";
-  import Link from "next/link";
-  
-  export default async function ChatPage({
-    params,
-  }) {
-    try {
-      const { id } = await params;
-  
-      const cookieStore =
-        await cookies();
-  
-      const token =
-        cookieStore.get("token")?.value;
-  
-      if (!token) {
-        return (
-          <div className="p-10 text-center">
-            Please Login
-          </div>
-        );
-      }
-  
-      let currentUser;
-  
-      try {
-        currentUser =
-          verifyToken(token);
-          const [userRows] = await db.query(
-            `
-            SELECT is_premium
-            FROM users
-            WHERE id = ?
-            `,
-            [currentUser.id]
-          );
-          
-          if (!userRows[0]?.is_premium) {
-            redirect("/dashboard/premium");
-          }
-      } catch {
-        return (
-          <div className="p-10 text-center">
-            Invalid Session
-          </div>
-        );
-      }
-  
-      await markMessagesSeen(
-        currentUser.id,
-        Number(id)
-      );
-  
-      const messages =
-        await getMessages(
-          currentUser.id,
-          Number(id)
-        );
-  
-      const otherUser =
-        await getUserById(
-          Number(id)
-        );
-  
-      return (
-        <div className="max-w-5xl mx-auto p-4 md:p-6">
-  
-          <div className="bg-white rounded-2xl shadow-lg overflow-hidden h-[80vh] flex flex-col">
-  
-            {/* Header */}
-  
-            <div className="bg-pink-600 text-white px-5 py-4 flex items-center gap-4">
-  
-              <Link
-                href="/dashboard/messages"
-                className="bg-white/20 hover:bg-white/30 px-3 py-1 rounded-lg"
-              >
-                ← Back
-              </Link>
-  
-              <div>
-                <h1 className="font-bold text-xl">
-                  {otherUser?.full_name ||
-                    "User"}
-                </h1>
-  
-                <p className="text-sm text-pink-100">
-                  Matrimony Messages
-                </p>
-              </div>
-  
-            </div>
-  
-            {/* Messages */}
-  
-            <div className="flex-1 overflow-y-auto bg-gray-100 p-5">
-  
-              {messages.length ===
-                0 && (
-                <div className="h-full flex items-center justify-center text-gray-500">
-                  Start your
-                  conversation 💬
-                </div>
-              )}
-  
-              <div className="space-y-3">
-  
-                {messages.map(
-                  (msg) => (
-                    <div
-                      key={msg.id}
-                      className={
-                        msg.sender_id ===
-                        currentUser.id
-                          ? "flex justify-end"
-                          : "flex justify-start"
-                      }
-                    >
-                      <div
-                        className={
-                          msg.sender_id ===
-                          currentUser.id
-                            ? "max-w-[75%] bg-pink-600 text-white px-4 py-3 rounded-2xl rounded-br-md shadow"
-                            : "max-w-[75%] bg-white text-gray-800 px-4 py-3 rounded-2xl rounded-bl-md shadow"
-                        }
-                      >
-                        <div>
-                          {
-                            msg.message
-                          }
-                        </div>
-  
-                        {msg.sender_id ===
-                          currentUser.id && (
-                          <div className="text-xs mt-1 text-right opacity-80">
-                            {msg.is_seen
-                              ? "✓✓ Seen"
-                              : "✓ Sent"}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  )
-                )}
-  
-              </div>
-  
-            </div>
-  
-            <ChatBox
-              receiverId={Number(
-                id
-              )}
-            />
-  
-          </div>
-  
-        </div>
-      );
-    } catch (error) {
-      console.error(
-        "Chat Page Error:",
-        error
-      );
-  
-      return (
-        <div className="p-10 text-center">
-          Something went wrong.
-          Please try again later.
-        </div>
-      );
-    }
+import db from "@/lib/db";
+import { verifyToken } from "@/lib/auth";
+import { getMessages, getUserById, markMessagesSeen } from "@/services/message.service";
+import ChatBox from "@/app/components/ChatBox";
+
+function ChatNotice({ title, description }) {
+  return (
+    <main className="min-h-[70vh] bg-slate-50 px-4 py-12 sm:px-6">
+      <section className="mx-auto max-w-xl rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
+        <div className="mx-auto flex size-14 items-center justify-center rounded-full bg-violet-50 text-2xl" aria-hidden="true">💬</div>
+        <h1 className="mt-4 text-xl font-semibold text-slate-900">{title}</h1>
+        <p className="mt-2 text-sm leading-6 text-slate-600">{description}</p>
+        <Link href="/dashboard/messages" className="mt-6 inline-flex min-h-11 items-center justify-center rounded-xl bg-pink-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-pink-700">
+          Back to messages
+        </Link>
+      </section>
+    </main>
+  );
+}
+
+export default async function ChatPage({ params }) {
+  const { id } = await params;
+  const receiverId = Number(id);
+  if (!Number.isSafeInteger(receiverId) || receiverId < 1) {
+    return <ChatNotice title="Conversation not found" description="Choose a conversation from your messages list." />;
   }
+
+  const cookieStore = await cookies();
+  const token = cookieStore.get("token")?.value;
+  const currentUser = token ? verifyToken(token) : null;
+  if (!currentUser) redirect("/login");
+
+  if (currentUser.isDemo) {
+    return <ChatNotice title="Chat is not saved in the review demo" description="This preview account has no saved conversations. Sign in with a regular account to use member messaging." />;
+  }
+
+  let isPremium = false;
+  let accountExists = false;
+  try {
+    const [userRows] = await db.query("SELECT is_premium FROM users WHERE id = ? LIMIT 1", [currentUser.id]);
+    accountExists = userRows.length > 0;
+    isPremium = userRows[0]?.is_premium === 1;
+  } catch (error) {
+    console.error("Chat access check failed:", error.code || error.message);
+    return <ChatNotice title="Chat is temporarily unavailable" description="We could not connect to the messaging service. Your account is safe; please try again later." />;
+  }
+
+  if (!accountExists) redirect("/login");
+  if (!isPremium) redirect("/dashboard/premium");
+
+  let messages;
+  let otherUser;
+  try {
+    await markMessagesSeen(currentUser.id, receiverId);
+    messages = await getMessages(currentUser.id, receiverId);
+    otherUser = await getUserById(receiverId);
+    if (messages === null) throw new Error("Message history is unavailable.");
+  } catch (error) {
+    console.error("Chat data unavailable:", error.code || error.message);
+    return <ChatNotice title="Conversation is temporarily unavailable" description="Your conversation could not be loaded right now. Return to messages and try again in a little while." />;
+  }
+
+  if (!otherUser) {
+    return <ChatNotice title="Conversation not found" description="This member account may no longer be available." />;
+  }
+
+  return (
+    <main className="min-h-[70vh] bg-slate-50 px-4 py-6 sm:px-6">
+      <section className="mx-auto flex h-[min(78vh,760px)] max-w-5xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <header className="flex items-center gap-4 bg-gradient-to-r from-pink-600 to-fuchsia-600 px-5 py-4 text-white">
+          <Link href="/dashboard/messages" aria-label="Back to messages" className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-white/15 transition hover:bg-white/25">
+            <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" className="size-5"><path d="M12.5 4.5 7 10l5.5 5.5M7.5 10H17" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          </Link>
+          <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-white/15 font-semibold" aria-hidden="true">
+            {(otherUser.full_name || "M").slice(0, 1).toUpperCase()}
+          </div>
+          <div className="min-w-0">
+            <h1 className="truncate text-lg font-semibold">{otherUser.full_name || "Member"}</h1>
+            <p className="text-sm text-pink-100">Matrimony conversation</p>
+          </div>
+        </header>
+
+        <div className="flex-1 space-y-3 overflow-y-auto bg-slate-50 p-5">
+          {messages.length === 0 ? (
+            <div className="flex h-full min-h-40 items-center justify-center text-center text-sm text-slate-500">
+              This is the start of your conversation. Say hello when you are ready.
+            </div>
+          ) : messages.map((message) => {
+            const ownMessage = Number(message.sender_id) === Number(currentUser.id);
+            return (
+              <div key={message.id} className={`flex ${ownMessage ? "justify-end" : "justify-start"}`}>
+                <div className={`max-w-[80%] rounded-2xl px-4 py-3 shadow-sm ${ownMessage ? "rounded-br-md bg-pink-600 text-white" : "rounded-bl-md border border-slate-100 bg-white text-slate-800"}`}>
+                  <p className="whitespace-pre-wrap break-words text-sm">{message.message}</p>
+                  {ownMessage && <p className="mt-1 text-right text-[11px] opacity-75">{message.is_seen ? "Seen" : "Sent"}</p>}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        <ChatBox receiverId={receiverId} />
+      </section>
+    </main>
+  );
+}

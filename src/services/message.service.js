@@ -27,7 +27,7 @@ export async function sendMessage(
   } catch (error) {
     console.error(
       "sendMessage Error:",
-      error
+      error.code || error.message
     );
 
     return null;
@@ -67,10 +67,10 @@ export async function getMessages(
   } catch (error) {
     console.error(
       "getMessages Error:",
-      error
+      error.code || error.message
     );
 
-    return [];
+    return null;
   }
 }
 
@@ -93,10 +93,10 @@ export async function getUserById(
   } catch (error) {
     console.error(
       "getUserById Error:",
-      error
+      error.code || error.message
     );
 
-    return null;
+    throw error;
   }
 }
 
@@ -122,7 +122,7 @@ export async function markMessagesSeen(
   } catch (error) {
     console.error(
       "markMessagesSeen Error:",
-      error
+      error.code || error.message
     );
 
     return false;

@@ -24,6 +24,13 @@ export async function POST(
     const user =
       verifyToken(token);
 
+    if (!user) {
+      return NextResponse.json({ success: false, message: "Please sign in again." }, { status: 401 });
+    }
+    if (user.isDemo) {
+      return NextResponse.json({ success: false, message: "Likes are not saved in the review demo." }, { status: 403 });
+    }
+
     const {
       to_user_id,
     } = await request.json();
@@ -83,10 +90,11 @@ export async function POST(
       liked: true,
     });
   } catch (error) {
-    console.log(error);
+    console.error("Toggle like failed:", error.code || error.message);
 
-    return NextResponse.json({
-      success: false,
-    });
+    return NextResponse.json(
+      { success: false, message: "Likes are temporarily unavailable. Please try again later." },
+      { status: 503 }
+    );
   }
 }
