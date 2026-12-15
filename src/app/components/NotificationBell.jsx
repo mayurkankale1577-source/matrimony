@@ -151,7 +151,19 @@ export default function NotificationBell({ isDemo = false }) {
   }
 
   async function openNotification(item) {
-    if (!item.is_read) {
+    if (item.type === "new_profile") {
+      const response = await fetch("/api/notifications", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: item.id }),
+      });
+      if (response.ok) {
+        setNotifications((items) => items.filter((entry) => entry.id !== item.id));
+        if (!item.is_read) setUnreadCount((count) => Math.max(0, count - 1));
+      } else {
+        setMessage("Could not update this notification.");
+      }
+    } else if (!item.is_read) {
       await fetch("/api/notifications", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },

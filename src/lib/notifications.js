@@ -104,9 +104,10 @@ export async function backfillRecentProfilesForUser(recipientId) {
   if (!Number.isSafeInteger(numericRecipientId) || numericRecipientId <= 0) return;
 
   const [profiles] = await db.query(
-    `SELECT id, full_name FROM users
-     WHERE id <> ? AND created_at >= DATE_SUB(NOW(), INTERVAL 24 HOUR)
-     ORDER BY created_at DESC LIMIT 50`,
+    `SELECT users.id, users.full_name FROM users
+     INNER JOIN profiles ON profiles.user_id = users.id
+     WHERE users.id <> ? AND users.created_at >= DATE_SUB(NOW(), INTERVAL 24 HOUR)
+     ORDER BY users.created_at DESC LIMIT 50`,
     [numericRecipientId]
   );
 

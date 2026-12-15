@@ -107,6 +107,14 @@ export async function DELETE(request, { params }) {
       }
     }
 
+    // Remove announcements sent to other members as well as this user's own notifications.
+    const notificationColumns = availableColumns.get("notifications");
+    if (notificationColumns?.has("type") && notificationColumns.has("href")) {
+      await db.query(
+        "DELETE FROM notifications WHERE type = 'new_profile' AND href = ?",
+        [`/profile/${userId}`]
+      );
+    }
     await db.query("DELETE FROM users WHERE id = ?", [userId]);
     revalidateTag("public-profiles", { expire: 0 });
 

@@ -28,11 +28,32 @@ export async function GET(request) {
 
     const [notifications] = await db.query(
       `SELECT id, type, title, body, href, is_read, created_at
-       FROM notifications WHERE user_id = ? ORDER BY created_at DESC LIMIT 30`,
+       FROM notifications AS notification
+       WHERE user_id = ?
+         AND (
+           type <> 'new_profile'
+           OR EXISTS (
+             SELECT 1 FROM users AS target_user
+             INNER JOIN profiles AS target_profile ON target_profile.user_id = target_user.id
+             WHERE notification.is_read = 0
+               AND notification.href = CONCAT('/profile/', target_user.id)
+           )
+         )
+       ORDER BY created_at DESC LIMIT 30`,
       [user.id]
     );
     const [counts] = await db.query(
-      "SELECT COUNT(*) AS unreadCount FROM notifications WHERE user_id = ? AND is_read = 0",
+      `SELECT COUNT(*) AS unreadCount
+       FROM notifications AS notification
+       WHERE user_id = ? AND is_read = 0
+         AND (
+           type <> 'new_profile'
+           OR EXISTS (
+             SELECT 1 FROM users AS target_user
+             INNER JOIN profiles AS target_profile ON target_profile.user_id = target_user.id
+             WHERE notification.href = CONCAT('/profile/', target_user.id)
+           )
+         )`,
       [user.id]
     );
 
