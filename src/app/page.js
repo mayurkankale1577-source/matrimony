@@ -1,30 +1,24 @@
 import ProfileFilters from "@/app/components/ProfileFilters";
 import Link from "next/link";
-import Image from "next/image";
 import { cookies } from "next/headers";
 import { verifyToken } from "@/lib/auth";
 import db from "@/lib/db";
-import { getProfiles, getLikedProfileIds } from "@/services/profile.service";
-import LikeButton from "@/app/components/LikeButton";
+import { getProfilesPage, getLikedProfileIds } from "@/services/profile.service";
+import ProfileGrid from "@/app/components/ProfileGrid";
 import { getDemoProfiles } from "@/lib/demo-profiles";
 import { getBlurredProfileImageUrl } from "@/lib/profile-image";
-import { getProfileForLabel } from "@/lib/profile-for";
 
 export default async function Home({ searchParams }) {
   const params = await searchParams;
   let profiles = [];
-
-  try {
-    const filters = {
-      gender: params.gender || "",
-
-      district: params.district || "",
-    };
-
-    profiles = await getProfiles(filters);
-  } catch (error) {
-    console.error("Profiles Error:", error);
-  }
+  let hasMoreProfiles = false;
+  let databaseAvailable = false;
+  let profilesLoadError = false;
+  let profilesLoadErrorDetail = "";
+  const filters = {
+    gender: params.gender || "",
+    district: params.district || "",
+  };
 
   const cookieStore = await cookies();
 
@@ -42,20 +36,47 @@ export default async function Home({ searchParams }) {
     }
   }
 
+  try {
+    const firstPage = await getProfilesPage(filters, {
+      page: 1,
+      pageSize: 9,
+      excludeUserId: currentUser && !currentUser.isDemo ? Number(currentUser.id) : null,
+    });
+    profiles = firstPage.profiles;
+    hasMoreProfiles = firstPage.hasMore;
+    databaseAvailable = firstPage.databaseAvailable;
+  } catch (error) {
+    console.error("Profiles Error:", error.code || error.message);
+    databaseAvailable = true;
+    profilesLoadError = true;
+    if (process.env.NODE_ENV === "development") {
+      profilesLoadErrorDetail = `${error.code || "DATABASE_ERROR"}: ${error.message}`;
+    }
+  }
+
   let isPremium = false;
 
-  if (currentUser?.isDemo) {
-    isPremium = true;
-  } else if (currentUser) {
+  if (currentUser && !currentUser.isDemo) {
     try {
       const [rows] = await db.query("SELECT is_premium FROM users WHERE id = ?", [
         currentUser.id,
       ]);
-      isPremium = rows[0]?.is_premium === 1;
+      isPremium = Number(rows[0]?.is_premium) === 1;
     } catch (error) {
       console.error("Premium status lookup failed:", error);
     }
   }
+
+  // Only send original photo URLs to a signed-in Premium member. Public and
+  // free-member home pages receive Cloudinary's permanently blurred variant.
+  profiles = profiles.map((profile) => ({
+    ...profile,
+    image_url: profile.visibility === "private"
+      ? ""
+      : isPremium
+        ? (profile.image_url || "")
+        : getBlurredProfileImageUrl(profile.image_url),
+  }));
   let likedIds = [];
 
   if (currentUser && !currentUser.isDemo) {
@@ -63,21 +84,6 @@ export default async function Home({ searchParams }) {
       likedIds = await getLikedProfileIds(currentUser.id);
     } catch (error) {
       console.error("Likes Error:", error);
-    }
-  }
-
-  if (currentUser && !currentUser.isDemo && profiles.length) {
-    try {
-      const [blockedMembers] = await db.query(
-        `SELECT blocked_id AS member_id FROM user_blocks WHERE blocker_id = ?
-         UNION
-         SELECT blocker_id AS member_id FROM user_blocks WHERE blocked_id = ?`,
-        [currentUser.id, currentUser.id]
-      );
-      const hiddenIds = new Set(blockedMembers.map((row) => Number(row.member_id)));
-      profiles = profiles.filter((profile) => !hiddenIds.has(Number(profile.id)));
-    } catch (error) {
-      console.error("Blocked profile filtering failed:", error.code || error.message);
     }
   }
 
@@ -142,133 +148,107 @@ export default async function Home({ searchParams }) {
           </div>
         </div>
       </section>
+
+      <section className="border-y border-pink-100 bg-gradient-to-br from-pink-50 via-white to-violet-50 py-12">
+        <div className="mx-auto grid max-w-6xl gap-8 px-4 lg:grid-cols-[0.9fr_1.1fr] lg:items-center">
+          <div>
+            <p className="font-semibold uppercase tracking-wide text-pink-600">प्रीमियम सदस्यत्व</p>
+            <h2 className="mt-2 text-3xl font-bold text-gray-900">₹200 <span className="text-xl font-medium text-gray-600">/ 12 महिने</span></h2>
+            <p className="mt-3 leading-7 text-gray-600">
+              नोंदणी आणि प्रोफाइल तयार करणे मोफत आहे. नोंदणीनंतर संपर्क आणि इतर Premium सुविधा घ्यायच्या असल्यासच हे सदस्यत्व घ्या.
+            </p>
+            <div className="mt-4 rounded-xl border border-pink-100 bg-white/80 p-4 text-sm leading-6 text-gray-700">
+              <p><strong>नोंदणी:</strong> खाते तयार करण्यासाठी कोणतेही पेमेंट नाही.</p>
+              <p><strong>Premium शुल्क:</strong> सुविधा घ्यायच्या ठरवल्यावर एकदाच ₹200.</p>
+              <p><strong>कालावधी:</strong> पेमेंटची पुष्टी झाल्यावर १२ महिने; आपोआप नूतनीकरण होत नाही.</p>
+              <p><strong>पेमेंट:</strong> नोंदणीनंतर सदस्यत्व पृष्ठावर दिलेल्या पद्धतीने.</p>
+            </div>
+            {isPremium ? (
+              <p className="mt-5 inline-flex rounded-lg border border-emerald-200 bg-emerald-50 px-5 py-3 font-semibold text-emerald-800">
+                ✓ Premium सदस्यत्व सक्रिय
+              </p>
+            ) : (
+              <Link
+                href={currentUser ? "/dashboard/premium" : "/register"}
+                className="mt-5 inline-flex rounded-lg bg-pink-600 px-7 py-3 font-semibold text-white hover:bg-pink-700"
+              >
+                {currentUser ? "सदस्यत्व तपशील पहा" : "मोफत नोंदणी करा"}
+              </Link>
+            )}
+          </div>
+
+          <div>
+            <h3 className="text-lg font-bold text-gray-900">प्रीमियममध्ये मिळणाऱ्या सुविधा</h3>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <div className="rounded-xl border border-gray-100 bg-white p-4 shadow-sm">
+                <p className="font-semibold text-gray-900">📞 उपलब्ध संपर्क तपशील</p>
+                <p className="mt-1 text-sm leading-6 text-gray-600">प्रोफाइलमध्ये दिलेला फोन/संपर्क तपशील पाहता येईल.</p>
+              </div>
+              <div className="rounded-xl border border-gray-100 bg-white p-4 shadow-sm">
+                <p className="font-semibold text-gray-900">💬 संदेश सुविधा</p>
+                <p className="mt-1 text-sm leading-6 text-gray-600">संपर्कासाठी परवानगी असलेल्या सदस्यांशी संदेश पाठवता येतील.</p>
+              </div>
+              <div className="rounded-xl border border-gray-100 bg-white p-4 shadow-sm">
+                <p className="font-semibold text-gray-900">📄 इतर सदस्यांचा बायोडाटा</p>
+                <p className="mt-1 text-sm leading-6 text-gray-600">पात्र उपलब्ध प्रोफाइलचा बायोडाटा पाहून प्रिंट किंवा PDF डाउनलोड करता येईल.</p>
+              </div>
+              <div className="rounded-xl border border-gray-100 bg-white p-4 shadow-sm">
+                <p className="font-semibold text-gray-900">🔒 खाजगी प्रोफाइलचा आदर</p>
+                <p className="mt-1 text-sm leading-6 text-gray-600">खाजगी प्रोफाइलसाठी आधी संपर्क विनंती स्वीकारली जाणे आवश्यक आहे.</p>
+              </div>
+            </div>
+            <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+              <p className="font-semibold text-emerald-900">✨ स्वतःचा वधूवर परिचय मोफत तयार करा</p>
+              <p className="mt-1 text-sm leading-6 text-emerald-800">नोंदणी करून My Profile मध्ये माहिती भरा. खाते आणि स्वतःची प्रोफाइल तयार करण्यासाठी शुल्क नाही; Premium हे इतर सदस्यांशी संपर्क व उपलब्ध Premium सुविधांसाठी आहे.</p>
+              <Link
+                href={currentUser ? "/dashboard/profile" : "/register"}
+                className="mt-3 inline-flex rounded-lg border border-emerald-300 bg-white px-4 py-2 text-sm font-semibold text-emerald-800 hover:bg-emerald-100"
+              >
+                {currentUser ? "माझी प्रोफाइल भरा" : "मोफत नोंदणी करा"}
+              </Link>
+            </div>
+            <p className="mt-4 text-xs leading-5 text-gray-500">
+              सुविधा प्रोफाइलमध्ये दिलेली माहिती, सदस्यत्वाची स्थिती आणि प्रोफाइलच्या privacy सेटिंगनुसार उपलब्ध असतात. सदस्यांनी दिलेली माहिती संपर्क किंवा निर्णयापूर्वी स्वतंत्रपणे पडताळा; विवाह जुळण्याची हमी दिली जात नाही. <Link href="/terms" className="font-medium text-pink-700 underline">अटी</Link> · <Link href="/refund-policy" className="font-medium text-pink-700 underline">Refund policy</Link>
+            </p>
+          </div>
+        </div>
+      </section>
+
       {/* Profiles */}
 
       <section className="max-w-6xl mx-auto px-4 py-16">
         <ProfileFilters />
         <h3 className="text-3xl font-bold mb-3">
-          {profiles.length > 0 ? "नवीन प्रोफाइल" : "उदाहरण प्रोफाइल"}
+          {profiles.length > 0 ? "नवीन प्रोफाइल" : databaseAvailable ? "नवीन प्रोफाइल" : "उदाहरण प्रोफाइल"}
         </h3>
-        {profiles.length === 0 && (
+        {!databaseAvailable && (
           <p className="mb-8 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
             ही पाच प्रोफाइल फक्त डेमो दाखवण्यासाठी काल्पनिक नमुने आहेत. ती वास्तविक सदस्यांची प्रोफाइल नाहीत.
           </p>
         )}
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          {(profiles.length > 0 ? profiles : getDemoProfiles()).map((profile) => (
-            <div
-              key={profile.id}
-              className="bg-white rounded-lg shadow overflow-hidden"
-            >
-              {profiles.length > 0 ? (
-                profile.visibility === "private" ? (
-                  <div className="flex h-72 items-center justify-center bg-gradient-to-br from-violet-100 to-pink-100 text-7xl text-violet-500" aria-label="खाजगी प्रोफाइल">🔒</div>
-                ) :
-                getBlurredProfileImageUrl(profile.image_url) ? (
-                  <Image
-                    src={getBlurredProfileImageUrl(profile.image_url)}
-                    alt="Blurred profile photo"
-                    width={640}
-                    height={480}
-                    sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                    className="w-full h-72 object-cover object-top"
-                  />
-                ) : (
-                  <div
-                    className="flex h-72 items-center justify-center bg-gradient-to-br from-pink-100 to-purple-100 text-7xl text-pink-500"
-                    aria-label="Profile photo hidden for privacy"
-                  >
-                    🔒
-                  </div>
-                )
-              ) : (
-                <div className="flex h-72 items-center justify-center bg-gradient-to-br from-pink-100 to-purple-100 text-7xl text-pink-500" aria-label="डेमो प्रोफाइल">
-                  ♡
-                </div>
-              )}
-
-              <div className="p-4">
-                <h4 className="font-bold text-lg">{profile.full_name}</h4>
-                {profile.profile_for && profile.profile_for !== "self" && (
-                  <p className="text-sm font-medium text-pink-700">{getProfileForLabel(profile.profile_for)} प्रोफाइल</p>
-                )}
-
-                {profile.visibility === "private" ? (
-                  <p className="mt-1 text-sm text-violet-700">खाजगी प्रोफाइल · माहिती पाहण्यासाठी विनंती पाठवा</p>
-                ) : (
-                  <>
-                    <p>जन्मस्थान: {profile.birth_place || "माहिती उपलब्ध नाही"}</p>
-                    <p>शिक्षण: {profile.education || "माहिती उपलब्ध नाही"}</p>
-                    <p>व्यवसाय: {profile.occupation || "माहिती उपलब्ध नाही"}</p>
-                  </>
-                )}
-
-                {profiles.length > 0 && <div className="flex gap-2 mt-4">
-                  {currentUser && profile.visibility !== "private" ? (
-                    currentUser.id !== profile.id && (
-                      <LikeButton
-                        userId={profile.id}
-                        initialLiked={likedIds.includes(profile.id)}
-                      />
-                    )
-                  ) : !currentUser ? (
-                    <Link
-                      href="/login"
-                      className="w-14 h-12 flex items-center justify-center border border-gray-300 rounded-lg hover:bg-gray-50 transition"
-                    >
-                      <span className="text-3xl text-gray-400">♥</span>
-                    </Link>
-                  ) : null}
-
-                  <Link
-                    href={!currentUser ? "/login" : `/profile/${profile.id}#contact`}
-                    className="w-14 h-12 flex items-center justify-center border border-gray-300 rounded-lg hover:bg-blue-50 transition"
-                  >
-                    <span className="text-2xl">💬</span>
-                  </Link>
-
-                  <Link
-                    href={!currentUser ? "/login" : `/profile/${profile.id}#contact`}
-                    className="w-14 h-12 flex items-center justify-center border border-gray-300 rounded-lg hover:bg-green-50 transition"
-                  >
-                    <span className="text-2xl">📞</span>
-                  </Link>
-
-                  <Link
-                    href={currentUser ? `/profile/${profile.id}` : "/login"}
-                    className="flex-1 min-w-[130px] bg-pink-600 text-white py-2 rounded-lg text-center hover:bg-pink-700"
-                  >
-                    प्रोफाइल पहा
-                  </Link>
-                </div>}
-                {profiles.length === 0 && (
-                  <Link
-                    href={`/profile/${profile.id}`}
-                    className="mt-4 inline-block rounded bg-pink-600 px-4 py-2 text-sm font-semibold text-white hover:bg-pink-700"
-                  >
-                    डेमो प्रोफाइल पहा
-                  </Link>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section className="bg-white py-14">
-        <div className="mx-auto max-w-4xl px-4 text-center">
-          <p className="font-semibold uppercase tracking-wide text-pink-600">प्रीमियम सदस्यत्व</p>
-          <h2 className="mt-2 text-3xl font-bold">₹200 / 12 महिने</h2>
-          <p className="mx-auto mt-3 max-w-2xl text-gray-600">
-            प्रीमियम सदस्यांना उपलब्ध असलेल्या सदस्यांचे संपर्क तपशील, संदेश सुविधा आणि बायोडाटा प्रिंट/डाउनलोडची सुविधा मिळते. सुविधा प्रोफाइलमध्ये उपलब्ध माहिती आणि सदस्यत्वाच्या स्थितीनुसार असतात.
+        {databaseAvailable && profiles.length === 0 && (
+          <p className={`mb-8 rounded-lg p-4 text-sm ${profilesLoadError ? "border border-rose-300 bg-rose-50 text-rose-900" : "border border-slate-200 bg-white text-slate-700"}`}>
+            {profilesLoadError
+              ? `प्रोफाइल लोड करता आली नाही. ${profilesLoadErrorDetail || "Database schema आणि server logs तपासा."}`
+              : filters.gender || filters.district
+                ? "या शोधासाठी प्रोफाइल सापडल्या नाहीत."
+                : "अजून कोणत्याही सदस्याने प्रोफाइल तयार केलेली नाही."}
           </p>
-          <p className="mt-3 text-sm text-gray-500">एकदाच भरायचे शुल्क; स्वयंचलित नूतनीकरण नाही. पेमेंटची पुष्टी झाल्यावर १२ महिन्यांचे सदस्यत्व लागू होते.</p>
-          <Link href="/register" className="mt-6 inline-block rounded-lg bg-pink-600 px-7 py-3 font-semibold text-white hover:bg-pink-700">
-            नोंदणी करून पुढे जा
-          </Link>
-        </div>
+        )}
+
+        <ProfileGrid
+          initialProfiles={profiles}
+          demoProfiles={getDemoProfiles()}
+          initialHasMore={hasMoreProfiles}
+          databaseAvailable={databaseAvailable}
+          filters={filters}
+          currentUserId={currentUser?.isDemo ? null : currentUser?.id || null}
+          isLoggedIn={Boolean(currentUser)}
+          isPremium={isPremium}
+          likedIds={likedIds.map(Number)}
+        />
       </section>
+
     </main>
   );
 }

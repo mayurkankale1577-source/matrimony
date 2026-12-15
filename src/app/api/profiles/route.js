@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
+import { verifyToken } from "@/lib/auth";
+import db from "@/lib/db";
 import {
   getProfiles,
+  getProfilesPage,
   getDistricts,
 } from "@/services/profile.service";
 import { getBlurredProfileImageUrl } from "@/lib/profile-image";
@@ -25,16 +29,57 @@ export async function GET(request) {
       district: searchParams.get("district") || "",
     };
 
-    const profiles = await getProfiles(filters);
+    const pageParam = searchParams.get("page");
+    const cookieStore = await cookies();
+    const token = cookieStore.get("token")?.value;
+    let user = null;
+    let isPremium = false;
+    if (token) {
+      try {
+        user = verifyToken(token);
+        if (user?.id && !user.isDemo) {
+          const [rows] = await db.query("SELECT is_premium FROM users WHERE id = ?", [user.id]);
+          isPremium = Number(rows[0]?.is_premium) === 1;
+        }
+      } catch (error) {
+        console.error("Profile listing membership lookup failed:", error.code || error.message);
+      }
+    }
+    let profiles;
+    let hasMore;
+    if (pageParam !== null) {
+      let excludeUserId = null;
+      if (user && !user.isDemo) excludeUserId = Number(user.id);
+      const result = await getProfilesPage(filters, {
+        page: pageParam,
+        pageSize: 9,
+        excludeUserId,
+      });
+      if (!result.databaseAvailable) {
+        return NextResponse.json(
+          { success: false, message: "Database is temporarily unavailable." },
+          { status: 503 }
+        );
+      }
+      profiles = result.profiles;
+      hasMore = result.hasMore;
+    } else {
+      profiles = await getProfiles(filters);
+    }
     const publicProfiles = profiles.map((profile) => ({
       ...profile,
-      image_url: getBlurredProfileImageUrl(profile.image_url),
+      image_url: profile.visibility === "private"
+        ? ""
+        : isPremium
+          ? (profile.image_url || "")
+          : getBlurredProfileImageUrl(profile.image_url),
     }));
 
     return NextResponse.json({
       success: true,
       data: publicProfiles,
-    });
+      ...(pageParam !== null ? { hasMore } : {}),
+    }, { headers: { "Cache-Control": "private, no-store, max-age=0" } });
 
   } catch (error) {
     console.error("Profiles API Error:", error);
