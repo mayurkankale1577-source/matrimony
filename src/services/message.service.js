@@ -1,4 +1,5 @@
 import db from "@/lib/db";
+import { decryptStoredMessage, encryptStoredMessage } from "@/lib/message-encryption";
 
 export async function sendMessage(
   senderId,
@@ -16,11 +17,7 @@ export async function sendMessage(
       )
       VALUES (?, ?, ?)
       `,
-      [
-        senderId,
-        receiverId,
-        message,
-      ]
+      [senderId, receiverId, encryptStoredMessage(message, senderId, receiverId)]
     );
 
     return result;
@@ -63,7 +60,10 @@ export async function getMessages(
       ]
     );
 
-    return rows;
+    return rows.map((row) => ({
+      ...row,
+      message: decryptStoredMessage(row.message, row.sender_id, row.receiver_id),
+    }));
   } catch (error) {
     console.error(
       "getMessages Error:",

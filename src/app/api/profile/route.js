@@ -19,6 +19,10 @@ export async function POST(request) {
     if (religion && !["Maratha Patil", "Deshmukh"].includes(religion)) {
       return NextResponse.json({ message: "कृपया दिलेल्या पर्यायांपैकी जात निवडा." }, { status: 400 });
     }
+    const visibility = String(formData.get("visibility") || "public");
+    if (!["public", "private"].includes(visibility)) {
+      return NextResponse.json({ message: "Invalid profile visibility." }, { status: 400 });
+    }
     const education = formData.get("education");
     const occupation = formData.get("occupation");
     const about_me = formData.get("about_me");
@@ -53,16 +57,18 @@ export async function POST(request) {
         religion,
         education,
         occupation,
-        about_me
+        about_me,
+        visibility
       )
-      VALUES (?, ?, ?, ?, ?, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
       ON DUPLICATE KEY UPDATE
       age = VALUES(age),
       city = VALUES(city),
       religion = VALUES(religion),
       education = VALUES(education),
       occupation = VALUES(occupation),
-      about_me = VALUES(about_me)
+      about_me = VALUES(about_me),
+      visibility = VALUES(visibility)
       `,
       [
         userId,
@@ -72,6 +78,7 @@ export async function POST(request) {
         education,
         occupation,
         about_me,
+        visibility,
       ]
     );
 

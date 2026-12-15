@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { verifyToken } from "@/lib/auth";
 import { sendMessage } from "@/services/message.service";
+import { getContactState } from "@/lib/contact-access";
+import { isMessageEncryptionConfigured } from "@/lib/message-encryption";
+import db from "@/lib/db";
 
 export async function POST(request) {
   try {
@@ -42,13 +45,20 @@ export async function POST(request) {
     if (user.isDemo) {
       return NextResponse.json({ message: "Messages are not saved in the review demo." }, { status: 403 });
     }
+    if (!isMessageEncryptionConfigured()) {
+      return NextResponse.json(
+        { message: "Secure message storage is not configured. Set MESSAGE_ENCRYPTION_KEY before sending messages." },
+        { status: 503 }
+      );
+    }
 
     const {
       receiverId,
       message,
     } = await request.json();
 
-    if (!receiverId) {
+    const targetId = Number(receiverId);
+    if (!Number.isSafeInteger(targetId) || targetId < 1 || targetId === Number(user.id)) {
       return NextResponse.json(
         {
           message:
@@ -58,6 +68,20 @@ export async function POST(request) {
           status: 400,
         }
       );
+    }
+
+    const [senderRows] = await db.query("SELECT is_premium FROM users WHERE id = ? LIMIT 1", [user.id]);
+    if (senderRows[0]?.is_premium !== 1) {
+      return NextResponse.json({ message: "Premium membership is required to send messages." }, { status: 403 });
+    }
+    const [targetRows] = await db.query("SELECT visibility FROM profiles WHERE user_id = ? LIMIT 1", [targetId]);
+    if (!targetRows.length) return NextResponse.json({ message: "This profile is not available." }, { status: 404 });
+    const contactState = await getContactState(user.id, targetId);
+    if (contactState.blocked) {
+      return NextResponse.json({ message: "Messaging is unavailable for this member." }, { status: 403 });
+    }
+    if (targetRows[0].visibility === "private" && contactState.requestStatus !== "accepted") {
+      return NextResponse.json({ message: "Send a contact request and wait for approval before messaging." }, { status: 403 });
     }
 
     if (
@@ -74,11 +98,14 @@ export async function POST(request) {
         }
       );
     }
+    if (message.length > 5000) {
+      return NextResponse.json({ message: "Messages can contain up to 5,000 characters." }, { status: 400 });
+    }
 
     const result =
       await sendMessage(
         user.id,
-        Number(receiverId),
+        targetId,
         message.trim()
       );
 

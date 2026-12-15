@@ -18,10 +18,25 @@ export default async function MessagesPage() {
         `SELECT DISTINCT users.id, users.full_name
          FROM messages
          INNER JOIN users ON users.id = messages.sender_id OR users.id = messages.receiver_id
+         INNER JOIN profiles ON profiles.user_id = users.id
          WHERE (messages.sender_id = ? OR messages.receiver_id = ?)
            AND users.id != ?
+           AND (
+             profiles.visibility = 'public'
+             OR EXISTS (
+               SELECT 1 FROM contact_requests AS requests
+               WHERE requests.status = 'accepted'
+                 AND ((requests.sender_id = ? AND requests.receiver_id = users.id)
+                   OR (requests.sender_id = users.id AND requests.receiver_id = ?))
+             )
+           )
+           AND NOT EXISTS (
+             SELECT 1 FROM user_blocks AS blocks
+             WHERE (blocks.blocker_id = ? AND blocks.blocked_id = users.id)
+                OR (blocks.blocker_id = users.id AND blocks.blocked_id = ?)
+           )
          ORDER BY users.full_name`,
-        [currentUser.id, currentUser.id, currentUser.id]
+        [currentUser.id, currentUser.id, currentUser.id, currentUser.id, currentUser.id, currentUser.id, currentUser.id]
       );
       conversations = rows;
     } catch (error) {

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { verifyToken } from "@/lib/auth";
 import db from "@/lib/db";
+import { getContactState } from "@/lib/contact-access";
 
 export async function POST(
   request
@@ -34,6 +35,17 @@ export async function POST(
     const {
       to_user_id,
     } = await request.json();
+    const targetId = Number(to_user_id);
+    if (!Number.isSafeInteger(targetId) || targetId < 1 || targetId === Number(user.id)) {
+      return NextResponse.json({ success: false, message: "Choose a valid profile." }, { status: 400 });
+    }
+    const [targetProfiles] = await db.query("SELECT visibility FROM profiles WHERE user_id = ? LIMIT 1", [targetId]);
+    if (!targetProfiles.length) return NextResponse.json({ success: false, message: "Profile not found." }, { status: 404 });
+    const contactState = await getContactState(user.id, targetId);
+    if (contactState.blocked) return NextResponse.json({ success: false, message: "This profile is unavailable." }, { status: 403 });
+    if (targetProfiles[0].visibility === "private" && contactState.requestStatus !== "accepted") {
+      return NextResponse.json({ success: false, message: "Send a contact request before showing interest." }, { status: 403 });
+    }
 
     const [existing] =
       await db.query(
@@ -45,7 +57,7 @@ export async function POST(
       `,
         [
           user.id,
-          to_user_id,
+          targetId,
         ]
       );
 
@@ -60,7 +72,7 @@ export async function POST(
       `,
         [
           user.id,
-          to_user_id,
+          targetId,
         ]
       );
 
@@ -81,7 +93,7 @@ export async function POST(
     `,
       [
         user.id,
-        to_user_id,
+          targetId,
       ]
     );
 

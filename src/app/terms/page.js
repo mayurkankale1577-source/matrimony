@@ -4,7 +4,7 @@ export default function TermsPage() {
   return (
     <main className="mx-auto max-w-4xl px-4 py-12 text-gray-800">
       <h1 className="text-3xl font-bold">Terms &amp; Conditions</h1>
-      <p className="mt-2 text-sm text-gray-500">Last updated: 14 December 2026</p>
+      <p className="mt-2 text-sm text-gray-500">Last updated: 15 December 2026</p>
 
       <div className="mt-8 space-y-7 leading-7">
         <section>
@@ -20,7 +20,7 @@ export default function TermsPage() {
         <section>
           <h2 className="text-xl font-semibold">3. Profiles and member conduct</h2>
           <p className="mt-2">Members are responsible for the information, photographs and messages they submit. Do not impersonate another person, publish unlawful or misleading material, harass members, or misuse contact details. Please independently verify a prospective match and use appropriate care before sharing information or meeting someone.</p>
-          <p className="mt-2">Some profile information may be visible to visitors. Contact information is intended to be available only through the premium access controls described on the site. Do not post information you do not want shown to other people.</p>
+          <p className="mt-2">Members can choose public or private profile visibility. Private profiles are excluded from member searches and show only a limited preview until the profile owner accepts a contact request. Messaging and contact information remain subject to premium access controls. Members may decline requests and block other accounts; members must respect those choices and must not use another account to bypass a block.</p>
         </section>
 
         <section>
@@ -36,7 +36,7 @@ export default function TermsPage() {
 
         <section>
           <h2 className="text-xl font-semibold">6. Availability and account action</h2>
-          <p className="mt-2">We may update or temporarily suspend parts of the service for maintenance, safety or legal reasons. We may restrict accounts that breach these terms or create risk for members. Contact us if you need help correcting or removing your profile.</p>
+          <p className="mt-2">You can permanently delete your account from Dashboard → Delete Account after confirming your password. Deletion removes your profile, photos, messages and related account activity and cannot be undone. Records that we are required to retain by law may be kept. We may update or temporarily suspend parts of the service for maintenance, safety or legal reasons, and restrict accounts that breach these terms or create risk for members.</p>
         </section>
 
         <section>

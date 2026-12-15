@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import db from "@/lib/db";
 import { verifyToken } from "@/lib/auth";
+import { getContactState } from "@/lib/contact-access";
 import { getMessages, getUserById, markMessagesSeen } from "@/services/message.service";
 import ChatBox from "@/app/components/ChatBox";
 
@@ -51,6 +52,23 @@ export default async function ChatPage({ params }) {
   if (!accountExists) redirect("/login");
   if (!isPremium) redirect("/dashboard/premium");
 
+  try {
+    const [targetProfiles] = await db.query("SELECT visibility FROM profiles WHERE user_id = ? LIMIT 1", [receiverId]);
+    if (!targetProfiles.length) {
+      return <ChatNotice title="Profile not found" description="This member profile is no longer available." />;
+    }
+    const contactState = await getContactState(currentUser.id, receiverId);
+    if (contactState.blocked) {
+      return <ChatNotice title="Conversation unavailable" description="Messaging between these accounts is currently blocked." />;
+    }
+    if (targetProfiles[0].visibility === "private" && contactState.requestStatus !== "accepted") {
+      return <ChatNotice title="Contact request required" description="This member has a private profile. Send a contact request and wait for approval before starting a conversation." />;
+    }
+  } catch (error) {
+    console.error("Chat privacy check failed:", error.code || error.message);
+    return <ChatNotice title="Conversation is temporarily unavailable" description="We could not check this member's privacy settings. Please try again later." />;
+  }
+
   let messages;
   let otherUser;
   try {
@@ -79,7 +97,6 @@ export default async function ChatPage({ params }) {
           </div>
           <div className="min-w-0">
             <h1 className="truncate text-lg font-semibold">{otherUser.full_name || "Member"}</h1>
-            <p className="text-sm text-pink-100">Matrimony conversation</p>
           </div>
         </header>
 

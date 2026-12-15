@@ -8,6 +8,7 @@ import { getProfiles, getLikedProfileIds } from "@/services/profile.service";
 import LikeButton from "@/app/components/LikeButton";
 import { getDemoProfiles } from "@/lib/demo-profiles";
 import { getBlurredProfileImageUrl } from "@/lib/profile-image";
+import { getProfileForLabel } from "@/lib/profile-for";
 
 export default async function Home({ searchParams }) {
   const params = await searchParams;
@@ -62,6 +63,21 @@ export default async function Home({ searchParams }) {
       likedIds = await getLikedProfileIds(currentUser.id);
     } catch (error) {
       console.error("Likes Error:", error);
+    }
+  }
+
+  if (currentUser && !currentUser.isDemo && profiles.length) {
+    try {
+      const [blockedMembers] = await db.query(
+        `SELECT blocked_id AS member_id FROM user_blocks WHERE blocker_id = ?
+         UNION
+         SELECT blocker_id AS member_id FROM user_blocks WHERE blocked_id = ?`,
+        [currentUser.id, currentUser.id]
+      );
+      const hiddenIds = new Set(blockedMembers.map((row) => Number(row.member_id)));
+      profiles = profiles.filter((profile) => !hiddenIds.has(Number(profile.id)));
+    } catch (error) {
+      console.error("Blocked profile filtering failed:", error.code || error.message);
     }
   }
 
@@ -146,6 +162,9 @@ export default async function Home({ searchParams }) {
               className="bg-white rounded-lg shadow overflow-hidden"
             >
               {profiles.length > 0 ? (
+                profile.visibility === "private" ? (
+                  <div className="flex h-72 items-center justify-center bg-gradient-to-br from-violet-100 to-pink-100 text-7xl text-violet-500" aria-label="खाजगी प्रोफाइल">🔒</div>
+                ) :
                 getBlurredProfileImageUrl(profile.image_url) ? (
                   <Image
                     src={getBlurredProfileImageUrl(profile.image_url)}
@@ -171,51 +190,46 @@ export default async function Home({ searchParams }) {
 
               <div className="p-4">
                 <h4 className="font-bold text-lg">{profile.full_name}</h4>
+                {profile.profile_for && profile.profile_for !== "self" && (
+                  <p className="text-sm font-medium text-pink-700">{getProfileForLabel(profile.profile_for)} प्रोफाइल</p>
+                )}
 
-                <p>जन्मस्थान: {profile.birth_place || "माहिती उपलब्ध नाही"}</p>
-
-                <p>शिक्षण: {profile.education || "माहिती उपलब्ध नाही"}</p>
-
-                <p>व्यवसाय: {profile.occupation || "माहिती उपलब्ध नाही"}</p>
+                {profile.visibility === "private" ? (
+                  <p className="mt-1 text-sm text-violet-700">खाजगी प्रोफाइल · माहिती पाहण्यासाठी विनंती पाठवा</p>
+                ) : (
+                  <>
+                    <p>जन्मस्थान: {profile.birth_place || "माहिती उपलब्ध नाही"}</p>
+                    <p>शिक्षण: {profile.education || "माहिती उपलब्ध नाही"}</p>
+                    <p>व्यवसाय: {profile.occupation || "माहिती उपलब्ध नाही"}</p>
+                  </>
+                )}
 
                 {profiles.length > 0 && <div className="flex gap-2 mt-4">
-                  {currentUser ? (
+                  {currentUser && profile.visibility !== "private" ? (
                     currentUser.id !== profile.id && (
                       <LikeButton
                         userId={profile.id}
                         initialLiked={likedIds.includes(profile.id)}
                       />
                     )
-                  ) : (
+                  ) : !currentUser ? (
                     <Link
                       href="/login"
                       className="w-14 h-12 flex items-center justify-center border border-gray-300 rounded-lg hover:bg-gray-50 transition"
                     >
                       <span className="text-3xl text-gray-400">♥</span>
                     </Link>
-                  )}
+                  ) : null}
 
                   <Link
-                    href={
-                      !currentUser
-                        ? "/login"
-                        : isPremium
-                        ? `/dashboard/messages/${profile.id}`
-                        : "/dashboard/premium"
-                    }
+                    href={!currentUser ? "/login" : `/profile/${profile.id}#contact`}
                     className="w-14 h-12 flex items-center justify-center border border-gray-300 rounded-lg hover:bg-blue-50 transition"
                   >
                     <span className="text-2xl">💬</span>
                   </Link>
 
                   <Link
-                    href={
-                      !currentUser
-                        ? "/login"
-                        : isPremium
-                        ? `/call/${profile.id}`
-                        : "/dashboard/premium"
-                    }
+                    href={!currentUser ? "/login" : `/profile/${profile.id}#contact`}
                     className="w-14 h-12 flex items-center justify-center border border-gray-300 rounded-lg hover:bg-green-50 transition"
                   >
                     <span className="text-2xl">📞</span>

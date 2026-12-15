@@ -43,6 +43,8 @@ export async function GET() {
   profiles.birth_place,
   profiles.district,
   profiles.religion,
+  profiles.profile_for,
+  profiles.visibility,
   profiles.education,
   profiles.occupation,
   profiles.about_me,

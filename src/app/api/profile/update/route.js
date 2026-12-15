@@ -5,6 +5,7 @@ import { verifyToken } from "@/lib/auth";
 import db from "@/lib/db";
 import cloudinary from "@/lib/cloudinary";
 import { notifyNewProfile } from "@/lib/notifications";
+import { PROFILE_FOR_VALUES } from "@/lib/profile-for";
 
 export async function PUT(request) {
   try {
@@ -45,9 +46,14 @@ export async function PUT(request) {
       );
     }
 
-    const full_name = formData.get("full_name");
-
-    const gender = formData.get("gender");
+    const full_name = String(formData.get("full_name") || "").trim();
+    const gender = String(formData.get("gender") || "").trim().toLowerCase();
+    if (!full_name) {
+      return NextResponse.json({ message: "कृपया पूर्ण नाव लिहा." }, { status: 400 });
+    }
+    if (gender && !["male", "female"].includes(gender)) {
+      return NextResponse.json({ message: "कृपया योग्य लिंग निवडा." }, { status: 400 });
+    }
 
     const birth_date = formData.get("birth_date") || null;
 
@@ -100,26 +106,58 @@ export async function PUT(request) {
     const mobile = formData.get("mobile");
 
     const email = formData.get("email");
+    const visibility = String(formData.get("visibility") || "public");
+    if (!["public", "private"].includes(visibility)) {
+      return NextResponse.json({ message: "Invalid profile visibility." }, { status: 400 });
+    }
+    const profileFor = String(formData.get("profile_for") || "self");
+    if (!PROFILE_FOR_VALUES.has(profileFor)) {
+      return NextResponse.json({ message: "कृपया नोंदणी कोणासाठी आहे ते निवडा." }, { status: 400 });
+    }
+
+    // Check schema before updating users so a missing migration cannot cause a partial save.
+    const [visibilityColumn] = await db.query("SHOW COLUMNS FROM profiles LIKE 'visibility'");
+    if (!visibilityColumn.length) {
+      return NextResponse.json(
+        { message: "Database setup required: run database/privacy-contact.sql, then try again." },
+        { status: 503 }
+      );
+    }
+    const [profileForColumn] = await db.query("SHOW COLUMNS FROM profiles LIKE 'profile_for'");
+    if (!profileForColumn.length) {
+      return NextResponse.json(
+        { message: "Database setup required: run database/profile-for.sql, then try again." },
+        { status: 503 }
+      );
+    }
 
     // UPDATE USER
 
     try {
-      await db.query(
-        `
-        UPDATE users
-        SET
-          full_name = ?,
-          gender = ?
-        WHERE id = ?
-        `,
-        [full_name, gender, user.id]
-      );
+      if (gender) {
+        await db.query(
+          `UPDATE users SET full_name = ?, gender = ? WHERE id = ?`,
+          [full_name, gender, user.id]
+        );
+      } else {
+        // Keep the existing gender if an older/incomplete profile form sends it blank.
+        await db.query(
+          `UPDATE users SET full_name = ? WHERE id = ?`,
+          [full_name, user.id]
+        );
+      }
     } catch (error) {
-      console.error("User Update Error:", error);
+      console.error("User Update Error:", {
+        code: error.code,
+        sqlState: error.sqlState,
+        message: error.message,
+      });
 
       return NextResponse.json(
         {
-          message: "Failed to update user",
+          message: process.env.NODE_ENV === "development"
+            ? `Failed to update user (${error.code || error.message})`
+            : "Failed to update user",
         },
         {
           status: 500,
@@ -177,16 +215,14 @@ export async function PUT(request) {
   kaka_name,
   mothe_baba,
   mavshi,
-  aatemama
+  aatemama,
+  visibility,
+  profile_for
 )
 VALUES
 (
-  ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-  ?, ?, ?,
-  ?, ?,
-  ?, ?,
-  ?, ?, ?, ?,
-  ?, ?, ?, ?,?
+  ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+  ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
 )
         `,
         [
@@ -225,6 +261,8 @@ VALUES
           mothe_baba,
           mavshi,
           aatemama,
+          visibility,
+          profileFor,
         ]
       );
     } else {
@@ -264,7 +302,9 @@ aatemama = ?,
   address = ?,
   mobile = ?,
   
-  email = ?
+  email = ?,
+  visibility = ?,
+  profile_for = ?
 
 WHERE user_id = ?
         `,
@@ -301,6 +341,8 @@ WHERE user_id = ?
           mobile,
 
           email,
+          visibility,
+          profileFor,
 
           user.id,
         ]
@@ -397,11 +439,17 @@ WHERE user_id = ?
       message: "Profile updated successfully",
     });
   } catch (error) {
-    console.log(error);
+    console.error("Profile update failed:", {
+      code: error.code,
+      sqlState: error.sqlState,
+      message: error.message,
+    });
 
     return NextResponse.json(
       {
-        message: "Server Error",
+        message: process.env.NODE_ENV === "development"
+          ? `Server Error (${error.code || error.message})`
+          : "Server Error",
       },
       {
         status: 500,

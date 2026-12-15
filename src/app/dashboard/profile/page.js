@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useState } from "react";
+import { PROFILE_FOR_OPTIONS } from "@/lib/profile-for";
 
 export default function ProfilePage() {
   const [loading, setLoading] = useState(true);
@@ -15,6 +16,8 @@ export default function ProfilePage() {
     birth_place: "",
     district:"",
     religion: "",
+    profile_for: "self",
+    visibility: "public",
     education: "",
     occupation: "",
     about_me: "",
@@ -67,6 +70,8 @@ export default function ProfilePage() {
           birth_place: data.profile.birth_place || "",
           district: data.profile.district || "",
           religion: data.profile.religion || "",
+          profile_for: data.profile.profile_for || "self",
+          visibility: data.profile.visibility || "public",
           education: data.profile.education || "",
           occupation: data.profile.occupation || "",
           about_me: data.profile.about_me || "",
@@ -143,11 +148,11 @@ export default function ProfilePage() {
     });
 
     const data = await res.json();
-
-    alert(data.message);
+    alert(data.message || (res.ok ? "प्रोफाइल अपडेट झाली." : "प्रोफाइल अपडेट करता आली नाही."));
+    if (!res.ok) return;
 
     setRemovePhoto(false);
-
+    setPhoto(null);
     fetchProfile();
   };
 
@@ -343,6 +348,25 @@ className="space-y-10"
     </div>
 
     <div>
+      <label htmlFor="profile-for" className="font-medium block mb-2">
+        ही प्रोफाइल कोणासाठी आहे?
+      </label>
+      <select
+        id="profile-for"
+        name="profile_for"
+        value={form.profile_for}
+        onChange={handleChange}
+        disabled={isDemo}
+        className="w-full border rounded-lg p-3"
+      >
+        {PROFILE_FOR_OPTIONS.map((option) => (
+          <option key={option.value} value={option.value}>{option.label}</option>
+        ))}
+      </select>
+      <p className="mt-1 text-sm text-gray-500">नाव आणि लिंग ही प्रोफाइल ज्यांची आहे त्यांचीच भरा.</p>
+    </div>
+
+    <div>
       <label className="font-medium block mb-2">
         शिक्षण
       </label>
@@ -438,6 +462,26 @@ className="space-y-10"
     </div>
 
   </div>
+</div>
+
+<div className="rounded-xl border border-violet-200 bg-violet-50 p-5">
+  <label htmlFor="profile-visibility" className="block font-semibold text-violet-950">
+    प्रोफाइल कोण पाहू शकते?
+  </label>
+  <p className="mt-1 text-sm text-violet-800">
+    सार्वजनिक: शोधात दिसेल आणि पात्र प्रीमियम सदस्य थेट संपर्क करू शकतील. खाजगी: फक्त मर्यादित माहिती दिसेल; पूर्ण माहिती, संदेश आणि कॉलसाठी तुमची विनंती मंजूर करावी लागेल.
+  </p>
+  <select
+    id="profile-visibility"
+    name="visibility"
+    value={form.visibility}
+    onChange={handleChange}
+    disabled={isDemo}
+    className="mt-3 w-full rounded-lg border border-violet-200 bg-white p-3 md:max-w-sm"
+  >
+    <option value="public">सार्वजनिक</option>
+    <option value="private">खाजगी</option>
+  </select>
 </div>
 
          {/* Family Information */}

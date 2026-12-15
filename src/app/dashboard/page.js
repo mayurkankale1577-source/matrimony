@@ -2,6 +2,8 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { verifyToken } from "@/lib/auth";
+import { getDemoAccountProfile } from "@/lib/demo-profiles";
+import db from "@/lib/db";
 import LogoutButton from "@/app/components/LogoutButton";
 
 export default async function Dashboard() {
@@ -17,6 +19,18 @@ export default async function Dashboard() {
 
   if (!user) {
     redirect("/login");
+  }
+
+  let displayName = user.isDemo
+    ? getDemoAccountProfile().user_full_name
+    : user.email;
+  if (!user.isDemo) {
+    try {
+      const [rows] = await db.query("SELECT full_name FROM users WHERE id = ? LIMIT 1", [user.id]);
+      displayName = rows[0]?.full_name || displayName;
+    } catch (error) {
+      console.error("Dashboard name lookup failed:", error.code || error.message);
+    }
   }
 
   return (
@@ -36,9 +50,9 @@ export default async function Dashboard() {
                 👤
               </div>
 
-              <h2 className="font-bold mt-3 break-all">{user.email}</h2>
+              <h2 className="font-bold mt-3 break-words">{displayName}</h2>
 
-              <p className="text-sm text-gray-500">Role: {user.role}</p>
+              <p className="text-sm text-gray-500 break-all">{user.email}</p>
             </div>
 
             <div className="mt-5 flex flex-col gap-2">
@@ -71,6 +85,13 @@ export default async function Dashboard() {
               </Link>
 
               <Link
+                href="/dashboard/delete-account"
+                className="p-3 rounded bg-rose-50 text-rose-800 hover:bg-rose-100"
+              >
+                🗑️ Delete Account
+              </Link>
+
+              <Link
                 href="/dashboard/likes"
                 className="p-3 rounded bg-pink-50 hover:bg-pink-100"
               >
@@ -88,6 +109,13 @@ export default async function Dashboard() {
                 className="p-3 rounded bg-pink-50 hover:bg-pink-100"
               >
                 💬 Messages
+              </Link>
+
+              <Link
+                href="/dashboard/contact-requests"
+                className="p-3 rounded bg-violet-50 hover:bg-violet-100"
+              >
+                🛡️ Contact Requests
               </Link>
 
               {user.role === "admin" && (

@@ -2,11 +2,13 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { PROFILE_FOR_OPTIONS } from "@/lib/profile-for";
 
 export default function RegisterPage() {
   const router = useRouter();
   const [fullName, setFullName] = useState("");
   const [gender, setGender] = useState("");
+  const [profileFor, setProfileFor] = useState("self");
   const [caste, setCaste] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -28,6 +30,7 @@ export default function RegisterPage() {
         body: JSON.stringify({
           full_name: fullName,
           gender,
+          profile_for: profileFor,
           caste,
           email,
           password,
@@ -79,6 +82,24 @@ export default function RegisterPage() {
                 setFullName(e.target.value)
               }
             />
+          </div>
+
+          <div className="mb-3">
+            <label htmlFor="registration-profile-for" className="block mb-2 text-gray-700 font-medium">
+              ही नोंदणी कोणासाठी?
+            </label>
+            <select
+              id="registration-profile-for"
+              value={profileFor}
+              onChange={(e) => setProfileFor(e.target.value)}
+              required
+              className="w-full border border-gray-300 rounded-lg p-2.5 focus:outline-none focus:ring-2 focus:ring-pink-500"
+            >
+              {PROFILE_FOR_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>{option.label}</option>
+              ))}
+            </select>
+            <p className="mt-1 text-xs text-gray-500">नाव आणि लिंग हे ज्या व्यक्तीची वधूवर प्रोफाइल आहे त्याचे भरा.</p>
           </div>
   
           <div className="mb-3">

@@ -13,11 +13,13 @@ const getCachedProfiles = unstable_cache(
         profiles.district,
         profiles.occupation,
         profiles.education,
+        profiles.visibility,
+        profiles.profile_for,
         photos.image_url
       FROM users
       INNER JOIN profiles ON users.id = profiles.user_id
       LEFT JOIN photos ON users.id = photos.user_id AND photos.is_primary = 1
-      WHERE 1=1
+      WHERE 1 = 1
     `;
     const params = [];
     if (gender) {
@@ -32,7 +34,7 @@ const getCachedProfiles = unstable_cache(
     const [rows] = await db.query(sql, params);
     return rows;
   },
-  ["public-profile-list-v1"],
+  ["profile-list-v3"],
   { revalidate: 300, tags: ["public-profiles"] }
 );
 
@@ -80,6 +82,8 @@ export async function getProfileById(id) {
         profiles.birth_date,
         profiles.birth_place,
         profiles.religion,
+        profiles.profile_for,
+        profiles.visibility,
         profiles.education,
         profiles.occupation,
         profiles.about_me,
@@ -154,8 +158,22 @@ export async function getInterestedInMe(
         AND photos.is_primary = 1
 
       WHERE likes.to_user_id = ?
+        AND (
+          profiles.visibility = 'public'
+          OR EXISTS (
+            SELECT 1 FROM contact_requests AS requests
+            WHERE requests.status = 'accepted'
+              AND ((requests.sender_id = users.id AND requests.receiver_id = ?)
+                OR (requests.sender_id = ? AND requests.receiver_id = users.id))
+          )
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM user_blocks AS blocks
+          WHERE (blocks.blocker_id = users.id AND blocks.blocked_id = ?)
+             OR (blocks.blocker_id = ? AND blocks.blocked_id = users.id)
+        )
       `,
-      [userId]
+      [userId, userId, userId, userId, userId]
     );
 
     return rows;

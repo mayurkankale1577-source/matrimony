@@ -4,7 +4,7 @@ export default function PrivacyPolicy() {
   return (
     <main className="mx-auto max-w-4xl px-4 py-12 text-gray-800">
       <h1 className="text-3xl font-bold">Privacy Policy</h1>
-      <p className="mt-2 text-sm text-gray-500">Last updated: 14 December 2026</p>
+      <p className="mt-2 text-sm text-gray-500">Last updated: 15 December 2026</p>
 
       <div className="mt-8 space-y-7 leading-7">
         <section>
@@ -19,7 +19,7 @@ export default function PrivacyPolicy() {
 
         <section>
           <h2 className="text-xl font-semibold">3. Profile visibility</h2>
-          <p className="mt-2">Profiles, photos and the personal, family and preference details entered in a profile can be visible to people who visit or use the site. Contact details are intended to be shown only to viewers with premium access, where those details have been provided. Do not include sensitive information in public profile fields unless you are comfortable sharing it.</p>
+          <p className="mt-2">Members can choose public or private profile visibility. Public profiles can appear in member searches. Private profiles are excluded from public searches; visitors may see a limited preview, while full profile details and contact actions require the member to accept a contact request. Premium access rules still apply to messaging and contact details. Members can block other accounts, which prevents profile interactions between those accounts. Do not include sensitive information in profile fields unless you are comfortable sharing it with members who can access your profile.</p>
         </section>
 
         <section>
@@ -39,7 +39,7 @@ export default function PrivacyPolicy() {
 
         <section>
           <h2 className="text-xl font-semibold">7. Your choices and contact</h2>
-          <p className="mt-2">You may request access to, correction of or deletion of your account information by contacting us. The service is intended for adults aged 18 or older; do not submit a minor’s information.</p>
+          <p className="mt-2">You can permanently delete your account from Dashboard → Delete Account after confirming your password. This removes your profile, photos, messages, likes, contact requests and account notifications from the service. Some records may be retained where required by law. You may also contact us to request access to or correction of your information. The service is intended for adults aged 18 or older; do not submit a minor’s information.</p>
           <p className="mt-2">Privacy requests: <a className="text-pink-700 underline" href="mailto:radhakrishnavadhuvar964@gmail.com">radhakrishnavadhuvar964@gmail.com</a> or <a className="text-pink-700 underline" href="tel:+919356882028">+91 93568 82028</a>.</p>
           <p className="mt-2">See also our <Link className="text-pink-700 underline" href="/terms">Terms &amp; Conditions</Link> and <Link className="text-pink-700 underline" href="/refund-policy">Refund &amp; Cancellation Policy</Link>.</p>
         </section>

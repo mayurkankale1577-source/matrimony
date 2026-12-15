@@ -14,6 +14,8 @@ const RELATED_COLUMNS = {
   notifications: ["user_id"],
   push_subscriptions: ["user_id"],
   password_reset_tokens: ["user_id"],
+  contact_requests: ["sender_id", "receiver_id"],
+  user_blocks: ["blocker_id", "blocked_id"],
 };
 
 function getCloudinaryPublicId(imageUrl) {

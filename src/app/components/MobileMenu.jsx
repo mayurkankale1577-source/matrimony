@@ -133,6 +133,14 @@ export default function MobileMenu({
               >
                 💬 Messages
               </Link>
+
+              <Link
+                href="/dashboard/contact-requests"
+                className="p-4 border-b"
+                onClick={() => setOpen(false)}
+              >
+                🛡️ Contact Requests
+              </Link>
             </>
           ) : (
             <>

@@ -35,7 +35,8 @@ export async function GET(request) {
            OR EXISTS (
              SELECT 1 FROM users AS target_user
              INNER JOIN profiles AS target_profile ON target_profile.user_id = target_user.id
-             WHERE notification.is_read = 0
+             WHERE target_profile.visibility = 'public'
+               AND notification.is_read = 0
                AND notification.href = CONCAT('/profile/', target_user.id)
            )
          )
@@ -51,7 +52,8 @@ export async function GET(request) {
            OR EXISTS (
              SELECT 1 FROM users AS target_user
              INNER JOIN profiles AS target_profile ON target_profile.user_id = target_user.id
-             WHERE notification.href = CONCAT('/profile/', target_user.id)
+             WHERE target_profile.visibility = 'public'
+               AND notification.href = CONCAT('/profile/', target_user.id)
            )
          )`,
       [user.id]

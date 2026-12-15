@@ -5,7 +5,10 @@ import { verifyToken } from "@/lib/auth";
 import db from "@/lib/db";
 import { getProfileById } from "@/services/profile.service";
 import LikeButton from "@/app/components/LikeButton";
+import MemberContactActions from "@/app/components/MemberContactActions";
+import { getContactState } from "@/lib/contact-access";
 import { getBlurredProfileImageUrl } from "@/lib/profile-image";
+import { getProfileForLabel } from "@/lib/profile-for";
 
 function casteLabel(value) {
   return ({ "Maratha Patil": "मराठा पाटील", Deshmukh: "देशमुख" })[value] || value || "-";
@@ -29,14 +32,11 @@ export default async function ProfilePage({ params }) {
   const token =
     cookieStore.get("token")?.value;
 
-  const isLoggedIn = !!token;
-
+  let currentUser = null;
   let isPremium = false;
-
   if (token) {
     try {
-      const currentUser =
-        verifyToken(token);
+      currentUser = verifyToken(token);
 
       if (currentUser?.isDemo) {
         isPremium = true;
@@ -56,6 +56,22 @@ export default async function ProfilePage({ params }) {
       }
     } catch {}
   }
+  const isLoggedIn = Boolean(currentUser);
+  const isProfileOwner = Boolean(currentUser && !currentUser.isDemo && Number(currentUser.id) === Number(profile.id));
+  const isPrivateProfile = profile.visibility === "private" && !profile.isDemo;
+  let contactState = { blocked: false, blockedByYou: false, blockedYou: false, requestStatus: null };
+  if (currentUser && !currentUser.isDemo && !isProfileOwner) {
+    try {
+      contactState = await getContactState(currentUser.id, profile.id);
+    } catch (error) {
+      console.error("Profile privacy lookup failed:", error.code || error.message);
+      contactState = { blocked: true, blockedByYou: false, blockedYou: true, requestStatus: null };
+    }
+  }
+  const canViewPrivateProfile = !isPrivateProfile || isProfileOwner || (
+    contactState.requestStatus === "accepted" && !contactState.blocked
+  );
+  const isProfileRestricted = contactState.blocked || (isPrivateProfile && !canViewPrivateProfile);
 
   return (
     <div className="max-w-7xl mx-auto p-6">
@@ -76,7 +92,9 @@ export default async function ProfilePage({ params }) {
 
             <div>
 
-              {isPremium && profile.image_url ? (
+              {isProfileRestricted ? (
+                <div className="w-72 h-80 flex items-center justify-center rounded-2xl border-4 border-white bg-pink-100 text-7xl" aria-label="खाजगी प्रोफाइल">🔒</div>
+              ) : isPremium && profile.image_url ? (
                 <Image
                   src={profile.image_url}
                   alt={profile.user_full_name}
@@ -115,8 +133,15 @@ export default async function ProfilePage({ params }) {
                 Matrimony Profile
 
               </p>
+              {profile.profile_for && profile.profile_for !== "self" && (
+                <p className="mt-2 text-sm text-pink-100">
+                  {getProfileForLabel(profile.profile_for)} प्रोफाइल
+                </p>
+              )}
 
-              <div className="grid md:grid-cols-2 gap-4 mt-8">
+              {isProfileRestricted ? (
+                <p className="mt-6 inline-flex rounded-full bg-white/15 px-4 py-2 text-sm font-semibold">खाजगी प्रोफाइल · परवानगी आवश्यक</p>
+              ) : <div className="grid md:grid-cols-2 gap-4 mt-8">
 
                 <div className="bg-white/10 rounded-xl p-4">
 
@@ -166,7 +191,7 @@ export default async function ProfilePage({ params }) {
 
                 </div>
 
-              </div>
+              </div>}
 
             </div>
 
@@ -177,6 +202,16 @@ export default async function ProfilePage({ params }) {
         {/* Personal Information */}
 
         <div className="p-8">
+        {isProfileRestricted ? (
+          <section className="rounded-2xl border border-violet-200 bg-violet-50 p-8 text-center">
+            <div className="text-5xl" aria-hidden="true">🔒</div>
+            <h2 className="mt-4 text-2xl font-bold text-violet-950">{contactState.blocked ? "ही प्रोफाइल उपलब्ध नाही" : "ही प्रोफाइल खाजगी आहे"}</h2>
+            <p className="mx-auto mt-2 max-w-xl leading-6 text-violet-900">
+              {contactState.blocked ? "या प्रोफाइलशी संपर्क सध्या उपलब्ध नाही." : "पूर्ण माहिती आणि संपर्कासाठी सदस्याला संपर्क विनंती पाठवा. त्यांनी स्वीकारल्यानंतरच संदेश किंवा कॉल करता येईल."}
+            </p>
+          </section>
+        ) : (
+          <>
 
           <h2 className="text-3xl font-bold text-pink-600 mb-6">
 
@@ -459,41 +494,28 @@ export default async function ProfilePage({ params }) {
 
           </div>
 
+          </>
+        )}
+
           {/* Action Buttons */}
 
-          <div className="mt-12 flex flex-wrap gap-4 justify-center">
+          <div id="contact" className="mt-12 flex flex-wrap items-center justify-center gap-4">
 
-            {isLoggedIn && !profile.isDemo && (
+            {isLoggedIn && !profile.isDemo && (!isPrivateProfile || canViewPrivateProfile) && !contactState.blocked && !isProfileOwner && (
               <LikeButton userId={profile.id} />
             )}
 
-            {!profile.isDemo && <Link
-              href={
-                !isLoggedIn
-                  ? "/login"
-                  : isPremium
-                  ? `/dashboard/messages/${profile.id}`
-                  : "/dashboard/premium"
-              }
-              className="bg-blue-600 hover:bg-blue-700 text-white px-8 py-3 rounded-xl"
-            >
-              💬 Message
-            </Link>}
+            {!profile.isDemo && <MemberContactActions
+              targetId={profile.id}
+              visibility={isPrivateProfile ? "private" : "public"}
+              loggedIn={isLoggedIn}
+              isOwner={isProfileOwner}
+              isPremium={isPremium}
+              phone={isPremium && canViewPrivateProfile && !contactState.blocked ? profile.mobile : ""}
+              initialState={contactState}
+            />}
 
-            {!profile.isDemo && <Link
-              href={
-                !isLoggedIn
-                  ? "/login"
-                  : isPremium
-                  ? `tel:${profile.mobile}`
-                  : "/dashboard/premium"
-              }
-              className="bg-green-600 hover:bg-green-700 text-white px-8 py-3 rounded-xl"
-            >
-              📞 Call
-            </Link>}
-
-            {!profile.isDemo && <Link
+            {!profile.isDemo && isLoggedIn && isPremium && canViewPrivateProfile && !contactState.blocked && <Link
   href={
     !isLoggedIn
       ? "/login"

@@ -7,6 +7,7 @@ import { cookies } from "next/headers";
 import { verifyToken } from "@/lib/auth";
 import db from "@/lib/db";
 import { getBlurredProfileImageUrl } from "@/lib/profile-image";
+import { getContactState } from "@/lib/contact-access";
 
 function casteLabel(value) {
   return ({ "Maratha Patil": "मराठा पाटील", Deshmukh: "देशमुख" })[value] || value || "-";
@@ -22,12 +23,13 @@ export default async function BiodataPage({ params }) {
 const token = cookieStore.get("token")?.value;
 
 let isPremium = false;
+let viewer = null;
 
 if (token) {
   try {
-    const user = verifyToken(token);
+    viewer = verifyToken(token);
 
-    if (user?.isDemo) {
+    if (viewer?.isDemo) {
       isPremium = true;
     } else {
       const [rows] = await db.query(
@@ -36,7 +38,7 @@ if (token) {
         FROM users
         WHERE id = ?
         `,
-        [user.id]
+        [viewer.id]
       );
 
       isPremium = rows[0]?.is_premium == 1;
@@ -52,6 +54,31 @@ if (token) {
         </h1>
       </div>
     );
+  }
+
+  if (!profile.isDemo) {
+    const isOwner = Boolean(viewer && !viewer.isDemo && Number(viewer.id) === Number(profile.id));
+    let contactState = { blocked: false, requestStatus: null };
+    if (viewer && !viewer.isDemo && !isOwner) {
+      try {
+        contactState = await getContactState(viewer.id, profile.id);
+      } catch {
+        contactState = { blocked: true, requestStatus: null };
+      }
+    }
+    const privateAccessRequired = profile.visibility === "private" && !isOwner && contactState.requestStatus !== "accepted";
+    if (contactState.blocked || privateAccessRequired) {
+      return (
+        <main className="flex min-h-[70vh] items-center justify-center bg-slate-50 px-4 py-12">
+          <section className="max-w-xl rounded-2xl border border-violet-200 bg-white p-8 text-center shadow-sm">
+            <div className="text-5xl" aria-hidden="true">🔒</div>
+            <h1 className="mt-4 text-2xl font-bold text-slate-900">{contactState.blocked ? "ही प्रोफाइल उपलब्ध नाही" : "ही प्रोफाइल खाजगी आहे"}</h1>
+            <p className="mt-2 text-slate-600">{contactState.blocked ? "या प्रोफाइलशी संपर्क सध्या उपलब्ध नाही." : "बायोडाटा पाहण्यासाठी सदस्याची संपर्क विनंती स्वीकारलेली असणे आवश्यक आहे."}</p>
+            <Link href={`/profile/${profile.id}`} className="mt-6 inline-flex rounded-lg bg-pink-600 px-5 py-3 font-semibold text-white">प्रोफाइलवर परत जा</Link>
+          </section>
+        </main>
+      );
+    }
   }
 
   return (

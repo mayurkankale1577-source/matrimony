@@ -22,8 +22,22 @@ export default async function LikesPage() {
          LEFT JOIN profiles ON profiles.user_id = users.id
          LEFT JOIN photos ON photos.user_id = users.id AND photos.is_primary = 1
          WHERE likes.from_user_id = ?
+           AND (
+             profiles.visibility = 'public'
+             OR EXISTS (
+               SELECT 1 FROM contact_requests AS requests
+               WHERE requests.status = 'accepted'
+                 AND ((requests.sender_id = ? AND requests.receiver_id = users.id)
+                   OR (requests.sender_id = users.id AND requests.receiver_id = ?))
+             )
+           )
+           AND NOT EXISTS (
+             SELECT 1 FROM user_blocks AS blocks
+             WHERE (blocks.blocker_id = ? AND blocks.blocked_id = users.id)
+                OR (blocks.blocker_id = users.id AND blocks.blocked_id = ?)
+           )
          ORDER BY likes.id DESC`,
-        [user.id]
+        [user.id, user.id, user.id, user.id, user.id]
       );
       likedUsers = rows;
     } catch (error) {

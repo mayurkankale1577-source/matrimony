@@ -89,6 +89,11 @@ export async function notifyAllMembersExcept(userId, notification) {
 export async function notifyNewProfile(userId, fullName) {
   const numericUserId = Number(userId);
   if (!Number.isSafeInteger(numericUserId) || numericUserId <= 0) return;
+  const [profileRows] = await db.query(
+    "SELECT visibility FROM profiles WHERE user_id = ? LIMIT 1",
+    [numericUserId]
+  );
+  if (!profileRows.length || profileRows[0].visibility === "private") return;
 
   await notifyAllMembersExcept(numericUserId, {
     eventKey: `profile-added-${numericUserId}`,
@@ -106,7 +111,8 @@ export async function backfillRecentProfilesForUser(recipientId) {
   const [profiles] = await db.query(
     `SELECT users.id, users.full_name FROM users
      INNER JOIN profiles ON profiles.user_id = users.id
-     WHERE users.id <> ? AND users.created_at >= DATE_SUB(NOW(), INTERVAL 24 HOUR)
+     WHERE users.id <> ? AND profiles.visibility = 'public'
+       AND users.created_at >= DATE_SUB(NOW(), INTERVAL 24 HOUR)
      ORDER BY users.created_at DESC LIMIT 50`,
     [numericRecipientId]
   );

@@ -2,21 +2,28 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import db from "@/lib/db";
 import { notifyNewProfile } from "@/lib/notifications";
+import { PROFILE_FOR_VALUES } from "@/lib/profile-for";
 
 export async function POST(request) {
   try {
-    const { full_name, gender, caste, email, password } = await request.json();
+    const { full_name, gender, caste, email, password, profile_for: rawProfileFor } = await request.json();
+    const profileFor = String(rawProfileFor || "self");
     const allowedCastes = new Set(["Maratha Patil", "Deshmukh"]);
 
     const normalizedEmail = email?.trim().toLowerCase();
 
-    if (!full_name || !gender || !email || !password || !allowedCastes.has(caste)) {
+    if (!full_name || !gender || !email || !password || !allowedCastes.has(caste) || !PROFILE_FOR_VALUES.has(profileFor)) {
       return NextResponse.json(
         {
           message: "कृपया सर्व माहिती भरा आणि जात निवडा.",
         },
         { status: 400 }
       );
+    }
+
+    const [profileForColumn] = await db.query("SHOW COLUMNS FROM profiles LIKE 'profile_for'");
+    if (!profileForColumn.length) {
+      return NextResponse.json({ message: "Database setup required: run database/profile-for.sql, then register again." }, { status: 503 });
     }
 
     const [existing] = await db.query(
@@ -58,10 +65,10 @@ export async function POST(request) {
     // Create Empty Profile Row
     await db.query(
       `
-      INSERT INTO profiles (user_id, religion)
-      VALUES (?, ?)
+      INSERT INTO profiles (user_id, religion, profile_for)
+      VALUES (?, ?, ?)
       `,
-      [result.insertId, caste]
+      [result.insertId, caste, profileFor]
     );
 
     await notifyNewProfile(result.insertId, full_name).catch((error) => {
