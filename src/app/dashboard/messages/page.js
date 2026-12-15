@@ -11,7 +11,6 @@ export default async function MessagesPage() {
   if (!currentUser) redirect("/login");
 
   let conversations = [];
-  let dbUnavailable = false;
 
   if (!currentUser.isDemo) {
     try {
@@ -26,21 +25,12 @@ export default async function MessagesPage() {
       );
       conversations = rows;
     } catch (error) {
-      dbUnavailable = true;
       console.error("Messages page database unavailable:", error.code || error.message);
     }
   }
 
-  const emptyTitle = dbUnavailable
-    ? "Messages are temporarily unavailable"
-    : currentUser.isDemo
-      ? "No conversations in the review demo"
-      : "No conversations yet";
-  const emptyDescription = dbUnavailable
-    ? "This page is working, but the message connection is unavailable right now. Please try again later."
-    : currentUser.isDemo
-      ? "Sample conversations are not stored for the review account."
-      : "When you start a conversation with a profile, it will appear here.";
+  const emptyTitle = "No message conversations found for now.";
+  const emptyDescription = "Your conversations will appear here when you start messaging a profile.";
 
   return (
     <main className="min-h-[70vh] bg-slate-50 px-4 py-8 sm:px-6 lg:px-8">
