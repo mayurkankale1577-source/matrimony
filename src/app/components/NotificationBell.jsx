@@ -183,7 +183,7 @@ export default function NotificationBell({ isDemo = false }) {
       </button>
 
       {open && (
-        <section className="absolute right-0 top-14 z-[70] w-[min(92vw,24rem)] overflow-hidden rounded-xl border border-gray-200 bg-white shadow-2xl">
+        <section className="fixed left-1/2 top-16 z-[70] flex max-h-[calc(100dvh-5rem)] w-[calc(100vw-1rem)] max-w-[24rem] -translate-x-1/2 flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-2xl sm:absolute sm:left-auto sm:right-0 sm:top-14 sm:max-h-[80vh] sm:w-96 sm:translate-x-0">
           <div className="flex items-center justify-between border-b p-4">
             <div>
               <h2 className="font-bold text-gray-900">Notifications</h2>
@@ -196,7 +196,7 @@ export default function NotificationBell({ isDemo = false }) {
             )}
           </div>
 
-          <div className="max-h-80 overflow-y-auto">
+          <div className="min-h-0 flex-1 overflow-y-auto">
             {loading ? (
               <p className="p-5 text-sm text-gray-500">Loading…</p>
             ) : notifications.length ? notifications.map((item) => (
