@@ -12,7 +12,6 @@ export default async function LikesPage() {
   if (!user) redirect("/login");
 
   let likedUsers = [];
-  let dbUnavailable = false;
 
   if (!user.isDemo) {
     try {
@@ -28,21 +27,12 @@ export default async function LikesPage() {
       );
       likedUsers = rows;
     } catch (error) {
-      dbUnavailable = true;
       console.error("Likes page database unavailable:", error.code || error.message);
     }
   }
 
-  const emptyTitle = dbUnavailable
-    ? "Liked profiles are temporarily unavailable"
-    : user.isDemo
-      ? "Likes are not saved in the review demo"
-      : "You have not liked any profiles yet";
-  const emptyDescription = dbUnavailable
-    ? "Please try again later. Your page is still available while the connection is restored."
-    : user.isDemo
-      ? "Browse the sample site, or sign in with a regular account to save likes."
-      : "When you like a profile, it will appear here so you can find it again.";
+  const emptyTitle = "No liked profiles found for now.";
+  const emptyDescription = "Profiles you like will appear here.";
 
   return (
     <main className="min-h-[70vh] bg-slate-50 px-4 py-8 sm:px-6 lg:px-8">
