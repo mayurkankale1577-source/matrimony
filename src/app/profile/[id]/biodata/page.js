@@ -8,6 +8,10 @@ import { verifyToken } from "@/lib/auth";
 import db from "@/lib/db";
 import { getBlurredProfileImageUrl } from "@/lib/profile-image";
 
+function casteLabel(value) {
+  return ({ "Maratha Patil": "मराठा पाटील", Deshmukh: "देशमुख" })[value] || value || "-";
+}
+
 export default async function BiodataPage({ params }) {
   const { id } = await params;
 
@@ -126,11 +130,11 @@ if (token) {
 
                 <tr>
                   <td className="border p-3 font-semibold">
-                    धर्म
+                    जात
                   </td>
 
                   <td className="border p-3">
-                    {profile.religion}
+                    {casteLabel(profile.religion)}
                   </td>
                 </tr>
 

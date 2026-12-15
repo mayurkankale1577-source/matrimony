@@ -7,6 +7,10 @@ import { getProfileById } from "@/services/profile.service";
 import LikeButton from "@/app/components/LikeButton";
 import { getBlurredProfileImageUrl } from "@/lib/profile-image";
 
+function casteLabel(value) {
+  return ({ "Maratha Patil": "मराठा पाटील", Deshmukh: "देशमुख" })[value] || value || "-";
+}
+
 export default async function ProfilePage({ params }) {
   const { id } = await params;
 
@@ -117,11 +121,11 @@ export default async function ProfilePage({ params }) {
                 <div className="bg-white/10 rounded-xl p-4">
 
                   <p className="text-pink-100">
-                    Religion
+                    जात
                   </p>
 
                   <h3 className="font-bold text-xl">
-                    {profile.religion || "-"}
+                    {casteLabel(profile.religion)}
                   </h3>
 
                 </div>

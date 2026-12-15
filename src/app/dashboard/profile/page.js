@@ -325,17 +325,21 @@ className="space-y-10"
     </div>
 
     <div>
-      <label className="font-medium block mb-2">
+      <label htmlFor="profile-caste" className="font-medium block mb-2">
         जात
       </label>
 
-      <input
+      <select
+        id="profile-caste"
         name="religion"
         value={form.religion}
         onChange={handleChange}
-        placeholder="जात"
         className="w-full border rounded-lg p-3"
-      />
+      >
+        <option value="">जात निवडा</option>
+        <option value="Maratha Patil">मराठा पाटील</option>
+        <option value="Deshmukh">देशमुख</option>
+      </select>
     </div>
 
     <div>

@@ -15,7 +15,10 @@ export async function POST(request) {
     const gender = formData.get("gender");
     const age = formData.get("age");
     const city = formData.get("city");
-    const religion = formData.get("religion");
+    const religion = String(formData.get("religion") || "").trim();
+    if (religion && !["Maratha Patil", "Deshmukh"].includes(religion)) {
+      return NextResponse.json({ message: "कृपया दिलेल्या पर्यायांपैकी जात निवडा." }, { status: 400 });
+    }
     const education = formData.get("education");
     const occupation = formData.get("occupation");
     const about_me = formData.get("about_me");

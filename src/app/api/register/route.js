@@ -5,14 +5,15 @@ import { notifyNewProfile } from "@/lib/notifications";
 
 export async function POST(request) {
   try {
-    const { full_name, gender, email, password } = await request.json();
+    const { full_name, gender, caste, email, password } = await request.json();
+    const allowedCastes = new Set(["Maratha Patil", "Deshmukh"]);
 
     const normalizedEmail = email?.trim().toLowerCase();
 
-    if (!full_name || !gender || !email || !password) {
+    if (!full_name || !gender || !email || !password || !allowedCastes.has(caste)) {
       return NextResponse.json(
         {
-          message: "All fields are required",
+          message: "कृपया सर्व माहिती भरा आणि जात निवडा.",
         },
         { status: 400 }
       );
@@ -30,7 +31,7 @@ export async function POST(request) {
     if (existing.length > 0) {
       return NextResponse.json(
         {
-          message: "Email already exists",
+          message: "हा ईमेल आधीपासून नोंदणीकृत आहे.",
         },
         { status: 400 }
       );
@@ -57,14 +58,10 @@ export async function POST(request) {
     // Create Empty Profile Row
     await db.query(
       `
-      INSERT INTO profiles
-      (
-        user_id
-      )
-      VALUES
-      (?)
+      INSERT INTO profiles (user_id, religion)
+      VALUES (?, ?)
       `,
-      [result.insertId]
+      [result.insertId, caste]
     );
 
     await notifyNewProfile(result.insertId, full_name).catch((error) => {
@@ -73,14 +70,14 @@ export async function POST(request) {
 
     return NextResponse.json({
       success: true,
-      message: "User registered successfully",
+      message: "नोंदणी यशस्वी झाली.",
     });
   } catch (error) {
     console.error("Register Error:", error);
 
     return NextResponse.json(
       {
-        message: "Server Error",
+        message: "नोंदणी पूर्ण होऊ शकली नाही. कृपया पुन्हा प्रयत्न करा.",
       },
       {
         status: 500,
