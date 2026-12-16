@@ -4,15 +4,18 @@ import { cookies } from "next/headers";
 import { verifyToken } from "@/lib/auth";
 import db from "@/lib/db";
 import { getProfileById } from "@/services/profile.service";
-import LikeButton from "@/app/components/LikeButton";
 import MemberContactActions from "@/app/components/MemberContactActions";
 import { getContactState } from "@/lib/contact-access";
 import { getBlurredProfileImageUrl } from "@/lib/profile-image";
-import { getProfileForLabel } from "@/lib/profile-for";
 import { hasActivePremium } from "@/services/user.service";
+import { normalizeCustomProfileFields } from "@/lib/custom-profile-fields";
 
 function casteLabel(value) {
   return ({ "Maratha Patil": "मराठा पाटील", Deshmukh: "देशमुख" })[value] || value || "-";
+}
+
+function genderLabel(value) {
+  return ({ male: "पुरुष", female: "स्त्री" })[String(value || "").toLowerCase()] || value || "-";
 }
 
 export default async function ProfilePage({ params }) {
@@ -23,10 +26,12 @@ export default async function ProfilePage({ params }) {
   if (!profile) {
     return (
       <div className="p-10 text-center text-xl">
-        Profile not found
+        प्रोफाइल सापडली नाही
       </div>
     );
   }
+
+  const customFields = normalizeCustomProfileFields(profile.custom_fields);
 
   const cookieStore = await cookies();
 
@@ -86,14 +91,14 @@ export default async function ProfilePage({ params }) {
 
         {/* Header */}
 
-        <div className="bg-gradient-to-r from-pink-600 to-pink-500 p-8 text-white">
+      <div className="bg-gradient-to-br from-rose-800 via-fuchsia-800 to-rose-900 p-8 text-white">
 
           <div className="flex flex-col md:flex-row gap-8">
 
             <div>
 
               {isProfileRestricted ? (
-                <div className="w-72 h-80 flex items-center justify-center rounded-2xl border-4 border-white bg-pink-100 text-7xl" aria-label="खाजगी प्रोफाइल">🔒</div>
+                <div className="w-72 h-80 flex items-center justify-center rounded-2xl border-4 border-white bg-rose-100 text-7xl" aria-label="खाजगी प्रोफाइल">🔒</div>
               ) : isPremium && profile.image_url ? (
                 <Image
                   src={profile.image_url}
@@ -106,14 +111,14 @@ export default async function ProfilePage({ params }) {
               ) : getBlurredProfileImageUrl(profile.image_url) ? (
                 <Image
                   src={getBlurredProfileImageUrl(profile.image_url)}
-                  alt="Blurred profile photo"
+                  alt="अस्पष्ट प्रोफाइल फोटो"
                   width={288}
                   height={320}
                   sizes="(max-width: 768px) 100vw, 288px"
                   className="w-72 h-80 object-cover rounded-2xl border-4 border-white shadow-xl"
                 />
               ) : (
-                <div className="w-72 h-80 flex items-center justify-center rounded-2xl border-4 border-white bg-pink-100 text-6xl">
+                <div className="w-72 h-80 flex items-center justify-center rounded-2xl border-4 border-white bg-rose-100 text-6xl">
                   🔒
                 </div>
               )}
@@ -130,62 +135,57 @@ export default async function ProfilePage({ params }) {
 
               <p className="mt-3 text-xl">
 
-                Matrimony Profile
+                विवाह प्रोफाइल
 
               </p>
-              {profile.profile_for && profile.profile_for !== "self" && (
-                <p className="mt-2 text-sm text-pink-100">
-                  {getProfileForLabel(profile.profile_for)} प्रोफाइल
-                </p>
-              )}
 
               {isProfileRestricted ? (
                 <p className="mt-6 inline-flex rounded-full bg-white/15 px-4 py-2 text-sm font-semibold">खाजगी प्रोफाइल · परवानगी आवश्यक</p>
               ) : <div className="grid md:grid-cols-2 gap-4 mt-8">
 
-                <div className="bg-white/10 rounded-xl p-4">
+                <div className="rounded-xl border border-white/20 bg-white/15 p-4">
 
-                  <p className="text-pink-100">
+                  <p className="text-sm font-semibold text-white">
                     जात
                   </p>
 
-                  <h3 className="font-bold text-xl">
+                  <h3 className="text-lg md:text-xl font-semibold">
                     {casteLabel(profile.religion)}
                   </h3>
 
                 </div>
 
-                <div className="bg-white/10 rounded-xl p-4">
+                <div className="rounded-xl border border-white/20 bg-white/15 p-4">
 
-                  <p className="text-pink-100">
-                    Height
+                  <p className="text-sm font-semibold text-white">
+                    उंची
                   </p>
 
-                  <h3 className="font-bold text-xl">
+                  <h3 className="text-lg md:text-xl font-semibold">
                     {profile.height || "-"}
                   </h3>
 
                 </div>
 
-                <div className="bg-white/10 rounded-xl p-4">
+                <div className="rounded-xl border border-white/20 bg-white/15 p-4">
 
-                  <p className="text-pink-100">
-                    Education
+                  <p className="text-sm font-semibold text-white">
+                    शिक्षण
                   </p>
 
-                  <h3 className="font-bold text-xl">
+                  <h3 className="text-lg md:text-xl font-semibold">
                     {profile.education || "-"}
                   </h3>
 
                 </div>
 
-                <div className="bg-white/10 rounded-xl p-4">
+                <div className="rounded-xl border border-white/20 bg-white/15 p-4">
 
-                  <p className="text-pink-100">
-                    Occupation
+                  <p className="text-sm font-semibold text-white">
+                    व्यवसाय
                   </p>
 
-                  <h3 className="font-bold text-xl">
+                  <h3 className="text-lg md:text-xl font-semibold">
                     {profile.occupation || "-"}
                   </h3>
 
@@ -201,57 +201,57 @@ export default async function ProfilePage({ params }) {
 
         {/* Personal Information */}
 
-        <div className="p-8">
+        <div className="p-4 md:p-8">
         {isProfileRestricted ? (
-          <section className="rounded-2xl border border-violet-200 bg-violet-50 p-8 text-center">
+          <section className="rounded-2xl border border-rose-200 bg-rose-50 p-8 text-center">
             <div className="text-5xl" aria-hidden="true">🔒</div>
-            <h2 className="mt-4 text-2xl font-bold text-violet-950">{contactState.blocked ? "ही प्रोफाइल उपलब्ध नाही" : "ही प्रोफाइल खाजगी आहे"}</h2>
-            <p className="mx-auto mt-2 max-w-xl leading-6 text-violet-900">
+            <h2 className="mt-4 text-2xl font-bold text-rose-950">{contactState.blocked ? "ही प्रोफाइल उपलब्ध नाही" : "ही प्रोफाइल खाजगी आहे"}</h2>
+            <p className="mx-auto mt-2 max-w-xl leading-6 text-rose-900">
               {contactState.blocked ? "या प्रोफाइलशी संपर्क सध्या उपलब्ध नाही." : "पूर्ण माहिती आणि संपर्कासाठी सदस्याला संपर्क विनंती पाठवा. त्यांनी स्वीकारल्यानंतरच संदेश किंवा कॉल करता येईल."}
             </p>
           </section>
         ) : (
           <>
 
-          <h2 className="text-3xl font-bold text-pink-600 mb-6">
+          <h2 className="text-2xl md:text-3xl font-bold text-rose-700 mb-5 md:mb-6">
 
-            Personal Information
+            वैयक्तिक माहिती
 
           </h2>
 
-          <div className="grid md:grid-cols-2 gap-6">
+          <div className="grid md:grid-cols-2 gap-4 md:gap-6">
 
-            <div className="border rounded-xl p-5">
+            <div className="border border-rose-100 bg-gradient-to-br from-white to-rose-50 rounded-lg p-4 md:p-5 shadow-sm">
 
-              <p className="text-gray-500">
-                Full Name
+              <p className="mb-1 text-sm font-semibold text-gray-700">
+                पूर्ण नाव
               </p>
 
-              <h3 className="font-semibold text-lg">
+              <h3 className="text-base md:text-lg font-medium text-gray-900">
               {profile.user_full_name}
               </h3>
 
             </div>
 
-            <div className="border rounded-xl p-5">
+            <div className="border border-rose-100 bg-gradient-to-br from-white to-rose-50 rounded-lg p-4 md:p-5 shadow-sm">
 
-              <p className="text-gray-500">
-                Gender
+              <p className="mb-1 text-sm font-semibold text-gray-700">
+                लिंग
               </p>
 
-              <h3 className="font-semibold text-lg">
-                {profile.gender || "-"}
+              <h3 className="text-base md:text-lg font-medium text-gray-900">
+                {genderLabel(profile.gender)}
               </h3>
 
             </div>
 
-            <div className="border rounded-xl p-5">
+            <div className="border border-rose-100 bg-gradient-to-br from-white to-rose-50 rounded-lg p-4 md:p-5 shadow-sm">
 
-              <p className="text-gray-500">
-                Birth Date
+              <p className="mb-1 text-sm font-semibold text-gray-700">
+                जन्मतारीख
               </p>
 
-              <h3 className="font-semibold text-lg">
+              <h3 className="text-base md:text-lg font-medium text-gray-900">
               {
   profile.birth_date
     ? new Date(profile.birth_date).toLocaleDateString("en-GB")
@@ -261,37 +261,37 @@ export default async function ProfilePage({ params }) {
 
             </div>
 
-            <div className="border rounded-xl p-5">
+            <div className="border border-rose-100 bg-gradient-to-br from-white to-rose-50 rounded-lg p-4 md:p-5 shadow-sm">
 
-              <p className="text-gray-500">
-                Birth Place
+              <p className="mb-1 text-sm font-semibold text-gray-700">
+                जन्म ठिकाण
               </p>
 
-              <h3 className="font-semibold text-lg">
+              <h3 className="text-base md:text-lg font-medium text-gray-900">
                 {profile.birth_place || "-"}
               </h3>
 
             </div>
 
-            <div className="border rounded-xl p-5">
+            <div className="border border-rose-100 bg-gradient-to-br from-white to-rose-50 rounded-lg p-4 md:p-5 shadow-sm">
 
-              <p className="text-gray-500">
-                Mother Tongue
+              <p className="mb-1 text-sm font-semibold text-gray-700">
+                कुलदैवत
               </p>
 
-              <h3 className="font-semibold text-lg">
+              <h3 className="text-base md:text-lg font-medium text-gray-900">
                 {profile.mother_tongue || "-"}
               </h3>
 
             </div>
 
-            <div className="border rounded-xl p-5">
+            <div className="border border-rose-100 bg-gradient-to-br from-white to-rose-50 rounded-lg p-4 md:p-5 shadow-sm">
 
-              <p className="text-gray-500">
-                Annual Income
+              <p className="mb-1 text-sm font-semibold text-gray-700">
+                वार्षिक उत्पन्न
               </p>
 
-              <h3 className="font-semibold text-lg">
+              <h3 className="text-base md:text-lg font-medium text-gray-900">
                 {profile.annual_income || "-"}
               </h3>
 
@@ -299,82 +299,93 @@ export default async function ProfilePage({ params }) {
 
           </div>
 
+          {customFields.personal.length > 0 && (
+            <div className="mt-6 grid md:grid-cols-2 gap-4 md:gap-6">
+              {customFields.personal.map((field, index) => (
+                <div key={`personal-${index}`} className="border border-rose-100 bg-gradient-to-br from-white to-rose-50 rounded-lg p-4 md:p-5 shadow-sm">
+                  <p className="mb-1 text-sm font-semibold text-gray-700">{field.label}</p>
+                  <h3 className="text-base md:text-lg font-medium text-gray-900 whitespace-pre-line">{field.value}</h3>
+                </div>
+              ))}
+            </div>
+          )}
+
                     {/* Family Information */}
 
                     <div className="mt-12">
 
-<h2 className="text-3xl font-bold text-pink-600 mb-6">
-  Family Information
+<h2 className="text-2xl md:text-3xl font-bold text-rose-700 mb-5 md:mb-6">
+  कौटुंबिक माहिती
 </h2>
 
-<div className="grid md:grid-cols-2 gap-6">
+<div className="grid md:grid-cols-2 gap-4 md:gap-6">
 
-  <div className="border rounded-xl p-5">
-    <p className="text-gray-500">Father Name</p>
-    <h3 className="font-semibold text-lg">
+  <div className="border border-rose-100 bg-gradient-to-br from-white to-rose-50 rounded-lg p-4 md:p-5 shadow-sm">
+    <p className="mb-1 text-sm font-semibold text-gray-700">वडिलांचे नाव</p>
+    <h3 className="text-base md:text-lg font-medium text-gray-900">
       {profile.father_name || "-"}
     </h3>
   </div>
 
-  <div className="border rounded-xl p-5">
-    <p className="text-gray-500">Father Occupation</p>
-    <h3 className="font-semibold text-lg">
+  <div className="border border-rose-100 bg-gradient-to-br from-white to-rose-50 rounded-lg p-4 md:p-5 shadow-sm">
+    <p className="mb-1 text-sm font-semibold text-gray-700">वडिलांचा व्यवसाय</p>
+    <h3 className="text-base md:text-lg font-medium text-gray-900">
       {profile.father_occupation || "-"}
     </h3>
   </div>
 
-  <div className="border rounded-xl p-5">
-    <p className="text-gray-500">Mother Name</p>
-    <h3 className="font-semibold text-lg">
+  <div className="border border-rose-100 bg-gradient-to-br from-white to-rose-50 rounded-lg p-4 md:p-5 shadow-sm">
+    <p className="mb-1 text-sm font-semibold text-gray-700">आईचे नाव</p>
+    <h3 className="text-base md:text-lg font-medium text-gray-900">
       {profile.mother_name || "-"}
     </h3>
   </div>
 
-  <div className="border rounded-xl p-5">
-    <p className="text-gray-500">Brothers</p>
-    <h3 className="font-semibold text-lg whitespace-pre-line">
+  <div className="border border-rose-100 bg-gradient-to-br from-white to-rose-50 rounded-lg p-4 md:p-5 shadow-sm">
+    <p className="mb-1 text-sm font-semibold text-gray-700">भाऊ</p>
+    <h3 className="text-base md:text-lg font-medium text-gray-900 whitespace-pre-line">
       {profile.brothers || "-"}
     </h3>
   </div>
 
-  <div className="border rounded-xl p-5">
-    <p className="text-gray-500">Sisters</p>
-    <h3 className="font-semibold text-lg whitespace-pre-line">
+  <div className="border border-rose-100 bg-gradient-to-br from-white to-rose-50 rounded-lg p-4 md:p-5 shadow-sm">
+    <p className="mb-1 text-sm font-semibold text-gray-700">बहिणी</p>
+    <h3 className="text-base md:text-lg font-medium text-gray-900 whitespace-pre-line">
       {profile.sisters || "-"}
     </h3>
   </div>
 
-  <div className="border rounded-xl p-5">
-    <p className="text-gray-500">Maternal Uncle</p>
-    <h3 className="font-semibold text-lg whitespace-pre-line">
+  <div className="border border-rose-100 bg-gradient-to-br from-white to-rose-50 rounded-lg p-4 md:p-5 shadow-sm">
+    <p className="mb-1 text-sm font-semibold text-gray-700">मामा</p>
+    <h3 className="text-base md:text-lg font-medium text-gray-900 whitespace-pre-line">
       {profile.maternal_uncle || "-"}
     </h3>
   </div>
 
-  <div className="border rounded-xl p-5">
-    <p className="text-gray-500">Kaka</p>
-    <h3 className="font-semibold text-lg whitespace-pre-line">
+  <div className="border border-rose-100 bg-gradient-to-br from-white to-rose-50 rounded-lg p-4 md:p-5 shadow-sm">
+    <p className="mb-1 text-sm font-semibold text-gray-700">काका</p>
+    <h3 className="text-base md:text-lg font-medium text-gray-900 whitespace-pre-line">
       {profile.kaka_name || "-"}
     </h3>
   </div>
 
-  <div className="border rounded-xl p-5">
-    <p className="text-gray-500">Mother Side</p>
-    <h3 className="font-semibold text-lg whitespace-pre-line">
+  <div className="border border-rose-100 bg-gradient-to-br from-white to-rose-50 rounded-lg p-4 md:p-5 shadow-sm">
+    <p className="mb-1 text-sm font-semibold text-gray-700">मोठे बाबा</p>
+    <h3 className="text-base md:text-lg font-medium text-gray-900 whitespace-pre-line">
       {profile.mothe_baba || "-"}
     </h3>
   </div>
 
-  <div className="border rounded-xl p-5">
-    <p className="text-gray-500">Mavshi</p>
-    <h3 className="font-semibold text-lg whitespace-pre-line">
+  <div className="border border-rose-100 bg-gradient-to-br from-white to-rose-50 rounded-lg p-4 md:p-5 shadow-sm">
+    <p className="mb-1 text-sm font-semibold text-gray-700">मावशी</p>
+    <h3 className="text-base md:text-lg font-medium text-gray-900 whitespace-pre-line">
       {profile.mavshi || "-"}
     </h3>
   </div>
 
-  <div className="border rounded-xl p-5">
-    <p className="text-gray-500">Aatemama</p>
-    <h3 className="font-semibold text-lg whitespace-pre-line">
+  <div className="border border-rose-100 bg-gradient-to-br from-white to-rose-50 rounded-lg p-4 md:p-5 shadow-sm">
+    <p className="mb-1 text-sm font-semibold text-gray-700">आतेमामा</p>
+    <h3 className="text-base md:text-lg font-medium text-gray-900 whitespace-pre-line">
       {profile.aatemama || "-"}
     </h3>
   </div>
@@ -383,18 +394,29 @@ export default async function ProfilePage({ params }) {
 
 </div>
 
+{customFields.family.length > 0 && (
+  <div className="mt-6 grid md:grid-cols-2 gap-4 md:gap-6">
+    {customFields.family.map((field, index) => (
+      <div key={`family-${index}`} className="border border-rose-100 bg-gradient-to-br from-white to-rose-50 rounded-lg p-4 md:p-5 shadow-sm">
+        <p className="mb-1 text-sm font-semibold text-gray-700">{field.label}</p>
+        <h3 className="text-base md:text-lg font-medium text-gray-900 whitespace-pre-line">{field.value}</h3>
+      </div>
+    ))}
+  </div>
+)}
+
 {/* About Me */}
 
-<div className="mt-12">
+<div className="mt-8 md:mt-12">
 
-<h2 className="text-3xl font-bold text-pink-600 mb-6">
-  About Me
+<h2 className="text-xl md:text-3xl font-bold text-rose-700 mb-4 md:mb-6">
+  माझ्याबद्दल
 </h2>
 
-<div className="bg-gray-50 rounded-2xl border p-6">
+<div className="rounded-2xl border border-rose-100 bg-gradient-to-br from-rose-50 to-white p-4 md:p-6 shadow-sm">
 
-  <p className="leading-8 text-gray-700 whitespace-pre-line">
-    {profile.about_me || "No description available."}
+  <p className="leading-7 md:leading-8 text-gray-700 whitespace-pre-line">
+    {profile.about_me || "माहिती उपलब्ध नाही"}
   </p>
 
 </div>
@@ -403,17 +425,17 @@ export default async function ProfilePage({ params }) {
 
 {/* Partner Preference */}
 
-<div className="mt-12">
+<div className="mt-8 md:mt-12">
 
-<h2 className="text-3xl font-bold text-pink-600 mb-6">
-  Partner Preference
+<h2 className="text-xl md:text-3xl font-bold text-rose-700 mb-4 md:mb-6">
+  जोडीदाराविषयी अपेक्षा
 </h2>
 
-<div className="bg-pink-50 border border-pink-100 rounded-2xl p-6">
+<div className="rounded-2xl border border-fuchsia-100 bg-gradient-to-br from-fuchsia-50 to-rose-50 p-4 md:p-6 shadow-sm">
 
-  <p className="leading-8 whitespace-pre-line">
+  <p className="leading-7 md:leading-8 whitespace-pre-line">
     {profile.partner_preference ||
-      "Not provided."}
+      "माहिती उपलब्ध नाही"}
   </p>
 
 </div>
@@ -422,42 +444,42 @@ export default async function ProfilePage({ params }) {
 
           {/* Contact Information */}
 
-          <div className="mt-12">
+          <div className="mt-8 md:mt-12">
 
-            <h2 className="text-3xl font-bold text-pink-600 mb-6">
-              Contact Information
+            <h2 className="text-xl md:text-3xl font-bold text-rose-700 mb-4 md:mb-6">
+              संपर्क माहिती
             </h2>
 
             {isPremium ? (
 
-              <div className="grid md:grid-cols-2 gap-6">
+              <div className="grid md:grid-cols-2 gap-4 md:gap-6">
 
-                <div className="border rounded-xl p-5">
-                  <p className="text-gray-500">
-                    Mobile Number
+                <div className="border border-rose-100 bg-gradient-to-br from-white to-rose-50 rounded-lg p-4 md:p-5 shadow-sm">
+                  <p className="mb-1 text-sm font-semibold text-gray-700">
+                    मोबाईल क्रमांक
                   </p>
 
-                  <h3 className="font-semibold text-lg">
+                  <h3 className="text-base md:text-lg font-medium text-gray-900">
                     {profile.mobile || "-"}
                   </h3>
                 </div>
 
-                <div className="border rounded-xl p-5">
-                  <p className="text-gray-500">
-                    Email Address
+                <div className="border border-rose-100 bg-gradient-to-br from-white to-rose-50 rounded-lg p-4 md:p-5 shadow-sm">
+                  <p className="mb-1 text-sm font-semibold text-gray-700">
+                    ई-मेल
                   </p>
 
-                  <h3 className="font-semibold text-lg">
+                  <h3 className="text-base md:text-lg font-medium text-gray-900">
                     {profile.email || "-"}
                   </h3>
                 </div>
 
-                <div className="md:col-span-2 border rounded-xl p-5">
-                  <p className="text-gray-500">
-                    Address
+                <div className="md:col-span-2 border border-rose-100 bg-gradient-to-br from-white to-rose-50 rounded-lg p-4 md:p-5 shadow-sm">
+                  <p className="mb-1 text-sm font-semibold text-gray-700">
+                    पत्ता
                   </p>
 
-                  <h3 className="font-semibold text-lg whitespace-pre-line">
+                  <h3 className="text-base md:text-lg font-medium text-gray-900 whitespace-pre-line">
                     {profile.address || "-"}
                   </h3>
                 </div>
@@ -466,26 +488,25 @@ export default async function ProfilePage({ params }) {
 
             ) : (
 
-              <div className="bg-gradient-to-r from-pink-50 to-purple-50 border-2 border-dashed border-pink-300 rounded-2xl p-10 text-center">
+              <div className="bg-gradient-to-br from-rose-50 via-white to-fuchsia-50 border-2 border-dashed border-rose-300 rounded-2xl p-10 text-center">
 
                 <div className="text-7xl mb-5">
                   🔒
                 </div>
 
-                <h3 className="text-3xl font-bold text-pink-600">
-                  Premium Members Only
+                <h3 className="text-3xl font-bold text-rose-700">
+                  फक्त Premium सदस्यांसाठी
                 </h3>
 
                 <p className="mt-4 text-gray-600 max-w-xl mx-auto">
-                  Contact Number, WhatsApp, Email Address and
-                  Complete Address are visible only to Premium Members.
+                  मोबाईल क्रमांक, WhatsApp, ई-मेल आणि संपूर्ण पत्ता Premium सदस्यांनाच दिसतो.
                 </p>
 
                 <Link
                   href="/dashboard/premium"
-                  className="inline-block mt-8 bg-pink-600 hover:bg-pink-700 text-white px-10 py-4 rounded-xl font-semibold text-lg"
+                  className="inline-block mt-8 bg-gradient-to-r from-fuchsia-600 to-rose-700 hover:from-fuchsia-700 hover:to-rose-800 text-white px-10 py-4 rounded-xl text-base md:text-lg font-medium text-gray-900 shadow-md"
                 >
-                  Upgrade to Premium
+                  Premium सदस्यत्व घ्या
                 </Link>
 
               </div>
@@ -499,14 +520,10 @@ export default async function ProfilePage({ params }) {
 
           {/* Action Buttons */}
 
-          <div id="contact" className="mt-12 flex flex-wrap items-center justify-center gap-4">
-
-            {isLoggedIn && !profile.isDemo && (!isPrivateProfile || canViewPrivateProfile) && !contactState.blocked && !isProfileOwner && (
-              <LikeButton userId={profile.id} />
-            )}
-
+          <div id="contact" className="mt-8 flex flex-col items-stretch gap-3 sm:mt-12 sm:flex-row sm:flex-wrap sm:items-center sm:justify-center sm:gap-4">
             {!profile.isDemo && <MemberContactActions
               targetId={profile.id}
+              showLike={isLoggedIn && (!isPrivateProfile || canViewPrivateProfile) && !contactState.blocked && !isProfileOwner}
               visibility={isPrivateProfile ? "private" : "public"}
               loggedIn={isLoggedIn}
               isOwner={isProfileOwner}
@@ -523,9 +540,9 @@ export default async function ProfilePage({ params }) {
       ? `/profile/${profile.id}/biodata`
       : "/dashboard/premium"
   }
-  className="bg-purple-600 hover:bg-purple-700 text-white px-8 py-3 rounded-xl"
+  className="w-full rounded-xl bg-purple-600 px-6 py-3 text-center text-white hover:bg-purple-700 sm:w-auto sm:px-8"
 >
-  📄 Download Biodata
+  📄 बायोडाटा डाउनलोड करा
 </Link>}
 
           </div>

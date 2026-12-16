@@ -2,7 +2,6 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import Navbar from "@/app/components/Navbar";
 import Link from "next/link";
-import Script from "next/script";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -30,18 +29,13 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-gray-100">
-      <Script
-    src="https://checkout.razorpay.com/v1/checkout.js"
-    strategy="beforeInteractive"
-  />
-        
         <Navbar />
 
         <main className="flex-1">
           {children}
         </main>
 
-        <footer className="bg-white border-t py-4">
+        <footer className="bg-white border-t py-4 print:hidden">
           <div className="max-w-6xl mx-auto px-4 flex flex-wrap gap-4 justify-center">
             <Link href="/about-us">
               About Us

@@ -31,6 +31,11 @@ export async function GET() {
       });
     }
 
+    const [customFieldColumns] = await db.query("SHOW COLUMNS FROM profiles LIKE 'custom_fields'");
+    const customFieldsSelect = customFieldColumns.length
+      ? "profiles.custom_fields"
+      : "NULL AS custom_fields";
+
     const [rows] = await db.query(
       `
       SELECT
@@ -72,6 +77,7 @@ profiles.aatemama,
   profiles.address,
   profiles.mobile,
   profiles.email,
+  ${customFieldsSelect},
 
   photos.image_url
 
@@ -89,8 +95,13 @@ profiles.aatemama,
       [user.id]
     );
 
+    let customFields = rows[0]?.custom_fields || { personal: [], family: [] };
+    if (typeof customFields === "string") {
+      try { customFields = JSON.parse(customFields); } catch { customFields = { personal: [], family: [] }; }
+    }
+
     return NextResponse.json({
-      profile: rows[0],
+      profile: rows[0] ? { ...rows[0], custom_fields: customFields } : null,
     });
   } catch (error) {
     console.log(error);

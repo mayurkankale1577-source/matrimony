@@ -1,140 +1,146 @@
 "use client";
 
+import { useEffect, useState } from "react";
+import Script from "next/script";
+import Link from "next/link";
+
 export default function PremiumPage() {
-  const upiId = "mayurkankale15-2@okaxis";
+  const [phone, setPhone] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState(null);
+  const [sdkReady, setSdkReady] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/profile/me", { cache: "no-store" })
+      .then((response) => response.ok ? response.json() : null)
+      .then((data) => {
+        const profilePhone = data?.profile?.mobile;
+        if (alive && profilePhone) setPhone(String(profilePhone));
+      })
+      .catch(() => {});
+
+    const orderId = new URLSearchParams(window.location.search).get("order_id");
+    if (orderId) {
+      setNotice({ type: "loading", text: "पेमेंटची स्थिती तपासत आहोत…" });
+      fetch("/api/payment/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderId }),
+      })
+        .then(async (response) => {
+          const result = await response.json();
+          if (!alive) return;
+          if (response.ok && result.success) {
+            setNotice({ type: "success", text: "पेमेंट यशस्वी! तुमचे 12 महिन्यांचे Premium सक्रिय झाले आहे." });
+          } else if (response.ok && result.status === "PENDING") {
+            setNotice({ type: "pending", text: "पेमेंट अजून पूर्ण झाल्याची पुष्टी आलेली नाही. काही वेळाने पुन्हा तपासा." });
+          } else {
+            setNotice({ type: "error", text: result.message || "पेमेंटची पुष्टी होऊ शकली नाही. पैसे कट झाले असतील तर support शी संपर्क करा." });
+          }
+        })
+        .catch(() => alive && setNotice({ type: "error", text: "पेमेंटची स्थिती तपासता आली नाही. कृपया पुन्हा प्रयत्न करा." }));
+    }
+
+    return () => { alive = false; };
+  }, []);
+
+  async function startPayment() {
+    if (busy) return;
+    const normalizedPhone = phone.replace(/\D/g, "").slice(-10);
+    if (!/^\d{10}$/.test(normalizedPhone)) {
+      setNotice({ type: "error", text: "कृपया वैध 10 अंकी मोबाइल क्रमांक भरा." });
+      return;
+    }
+    if (!window.Cashfree) {
+      setNotice({ type: "error", text: "पेमेंट सेवा लोड झाली नाही. पेज refresh करून पुन्हा प्रयत्न करा." });
+      return;
+    }
+
+    setBusy(true);
+    setNotice(null);
+    try {
+      const response = await fetch("/api/payment/order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ customerPhone: normalizedPhone }),
+      });
+      const order = await response.json();
+      if (!response.ok) {
+        throw new Error(order.debug ? `${order.message} (${order.debug})` : order.message || "पेमेंट सुरू करता आले नाही.");
+      }
+
+      const cashfree = window.Cashfree({ mode: order.environment === "sandbox" ? "sandbox" : "production" });
+      const result = await cashfree.checkout({
+        paymentSessionId: order.paymentSessionId,
+        redirectTarget: "_self",
+      });
+      if (result?.error) {
+        throw new Error(result.error.message || "Cashfree checkout उघडता आले नाही.");
+      }
+    } catch (error) {
+      setNotice({ type: "error", text: error.message || "पेमेंट सुरू करता आले नाही. पुन्हा प्रयत्न करा." });
+      setBusy(false);
+    }
+  }
+
+  const noticeColors = {
+    loading: "border-blue-200 bg-blue-50 text-blue-800",
+    success: "border-emerald-200 bg-emerald-50 text-emerald-800",
+    pending: "border-amber-200 bg-amber-50 text-amber-900",
+    error: "border-rose-200 bg-rose-50 text-rose-800",
+  };
 
   return (
-    <div className="max-w-4xl mx-auto p-6">
-      <div className="bg-white rounded-xl shadow p-8">
+    <>
+      <Script
+        src="https://sdk.cashfree.com/js/v3/cashfree.js"
+        strategy="afterInteractive"
+        onReady={() => setSdkReady(true)}
+        onError={() => setNotice({ type: "error", text: "Cashfree पेमेंट सेवा लोड झाली नाही. कृपया पेज refresh करा." })}
+      />
+      <main className="mx-auto max-w-3xl px-4 py-10">
+        <section className="rounded-2xl border border-pink-100 bg-white p-6 shadow-sm sm:p-9">
+          <p className="text-sm font-semibold uppercase tracking-wide text-pink-700">Premium Membership</p>
+          <h1 className="mt-2 text-3xl font-bold text-slate-900">12 महिन्यांचे Premium सदस्यत्व</h1>
+          <p className="mt-3 leading-7 text-slate-600">सदस्य संपर्क तपशील, संदेश सुविधा आणि उपलब्ध Biodata download/print वापरा.</p>
 
-        <h1 className="text-3xl font-bold text-pink-600">
-          Premium Membership
-        </h1>
-
-        <p className="mt-4 text-gray-600">
-          Premium access for members looking to connect with potential matches.
-        </p>
-
-        <div className="mt-6 space-y-3">
-          <p>✅ Contact details where provided and available</p>
-          <p>✅ Messaging with available members</p>
-          <p>✅ Biodata print/download where available</p>
-          <p>✅ 12 months of premium access after payment confirmation</p>
-        </div>
-
-        <div className="mt-8">
-          <h2 className="text-4xl font-bold">
-            ₹200 / Year
-          </h2>
-
-          <p className="mt-2 text-green-600 font-semibold">
-            ✓ Premium access for 12 months
-          </p>
-
-          <p className="text-gray-500">
-            One Time Payment
-          </p>
-        </div>
-
-        {/* Payment Instructions */}
-
-        <div className="mt-6 bg-yellow-50 border border-yellow-200 rounded-lg p-5">
-
-          <h3 className="font-semibold text-lg mb-3">
-            Payment Instructions
-          </h3>
-
-          <ol className="list-decimal pl-5 space-y-2">
-            <li>Use the UPI option below or scan the QR code.</li>
-            <li>Keep your payment reference and share the receipt for verification.</li>
-            <li>
-              Premium access will be activated within
-              <b> 1 hour </b>
-              after payment verification.
-            </li>
-          </ol>
-
-          <div className="mt-5">
-            <p className="font-semibold">
-              UPI ID
-            </p>
-
-            <div className="flex gap-2 mt-2 flex-wrap">
-
-              <input
-                readOnly
-                value={upiId}
-                className="border rounded px-3 py-2 flex-1"
-              />
-
-              <button
-                onClick={() =>
-                  navigator.clipboard.writeText(upiId)
-                }
-                className="bg-gray-700 text-white px-4 rounded"
-              >
-                Copy
-              </button>
-
-            </div>
+          <div className="mt-6 rounded-xl bg-pink-50 p-5">
+            <p className="text-3xl font-bold text-slate-900">₹200 <span className="text-base font-medium text-slate-600">/ 12 महिने</span></p>
+            <p className="mt-1 text-sm text-slate-600">एकदाच पेमेंट. Auto-renewal नाही.</p>
           </div>
 
-          <p className="mt-5">
-            <b>WhatsApp:</b> +91 9356882028
-          </p>
+          {notice && <div role="status" className={`mt-5 rounded-lg border p-4 text-sm ${noticeColors[notice.type] || noticeColors.error}`}>{notice.text}</div>}
 
-          <p>
-            <b>Call:</b> +91 9356882028
-          </p>
-
-        </div>
-
-        {/* UPI Button */}
-
-        <div className="mt-6 flex justify-center">
-
-        <a
-  href="upi://pay?pa=mayurkankale15-2@okaxis&pn=Matrimony&cu=INR&tn=Premium Membership"
-  className="bg-blue-600 hover:bg-blue-700 text-white px-8 py-3 rounded-lg font-semibold"
->
-  Pay with UPI
-</a>
-
-        </div>
-
-        {/* QR Code */}
-
-        <div className="mt-8 flex justify-center">
-
-          <img
-            src="/images/qr.png"
-            alt="UPI QR Code"
-            className="w-64 h-64 border rounded-lg"
+          <label htmlFor="premium-phone" className="mt-6 block text-sm font-semibold text-slate-800">पेमेंटसाठी मोबाइल क्रमांक</label>
+          <input
+            id="premium-phone"
+            type="tel"
+            inputMode="numeric"
+            autoComplete="tel-national"
+            value={phone}
+            onChange={(event) => setPhone(event.target.value)}
+            placeholder="10 अंकी मोबाइल क्रमांक"
+            maxLength={16}
+            className="mt-2 w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-pink-500 focus:ring-2 focus:ring-pink-100"
           />
+          <p className="mt-2 text-xs text-slate-500">हा क्रमांक Cashfree checkout साठी वापरला जाईल.</p>
 
-        </div>
-
-        {/* WhatsApp */}
-
-        <div className="mt-6 flex justify-center">
-
-          <a
-            href="https://wa.me/919356882028"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="bg-green-600 hover:bg-green-700 text-white px-8 py-3 rounded-lg"
+          <button
+            type="button"
+            onClick={startPayment}
+            disabled={busy || !sdkReady}
+            className="mt-6 w-full rounded-lg bg-pink-600 px-5 py-3 font-semibold text-white hover:bg-pink-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            Send Payment Screenshot
-          </a>
+            {busy ? "Cashfree उघडत आहे…" : sdkReady ? "Cashfree द्वारे ₹200 भरा" : "पेमेंट सेवा लोड होत आहे…"}
+          </button>
 
-        </div>
-
-        <p className="mt-8 text-sm text-gray-500 text-center">
-          Membership is a one-time ₹200 payment for 12 months and does not renew automatically. By purchasing, you agree to our
-          Terms & Conditions and Refund & Cancellation Policy.
-        </p>
-
-      </div>
-    </div>
+          <p className="mt-4 text-center text-xs leading-5 text-slate-500">
+            पेमेंट Cashfree च्या सुरक्षित checkout वर पूर्ण होईल. पेमेंट पुष्टी झाल्यावर Premium आपोआप सक्रिय होईल. मदतीसाठी <Link className="text-pink-700 underline" href="/contact-us">Contact Us</Link>.
+          </p>
+          <p className="mt-3 text-center text-xs text-slate-500">पेमेंट करून तुम्ही <Link className="underline" href="/terms">Terms &amp; Conditions</Link> आणि <Link className="underline" href="/refund-policy">Refund Policy</Link> मान्य करता.</p>
+        </section>
+      </main>
+    </>
   );
 }

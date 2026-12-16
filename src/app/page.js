@@ -150,6 +150,74 @@ export default async function Home({ searchParams }) {
         </div>
       </section>
 
+      <section className="bg-slate-50 py-12">
+        <div className="mx-auto max-w-6xl px-4">
+          <div className="max-w-3xl">
+            <p className="font-semibold text-pink-600">तुमची गोपनीयता, तुमच्या हातात</p>
+            <h2 className="mt-2 text-3xl font-bold text-slate-900">सुरक्षित आणि स्पष्ट अनुभव</h2>
+            <p className="mt-3 leading-7 text-slate-600">
+              प्रोफाइलमध्ये कोणती माहिती द्यायची आणि ती कोणाला दिसावी हे तुम्ही ठरवू शकता. सदस्यांनी दिलेली माहिती निर्णय घेण्यापूर्वी स्वतः पडताळा.
+            </p>
+          </div>
+          <div className="mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <h3 className="font-bold text-slate-900">🔒 सार्वजनिक किंवा खाजगी</h3>
+              <p className="mt-2 text-sm leading-6 text-slate-600">प्रोफाइलची visibility सेटिंग तुम्ही बदलू शकता. खाजगी प्रोफाइलची पूर्ण माहिती संपर्क विनंती मंजूर झाल्यावरच उपलब्ध होते.</p>
+            </article>
+            <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <h3 className="font-bold text-slate-900">🤝 संपर्क विनंती तुमच्या नियंत्रणात</h3>
+              <p className="mt-2 text-sm leading-6 text-slate-600">खाजगी प्रोफाइलसाठी आलेली विनंती स्वीकारायची किंवा नाकारायची हे प्रोफाइलधारक ठरवतो.</p>
+            </article>
+            <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <h3 className="font-bold text-slate-900">🚫 सदस्याला ब्लॉक करा</h3>
+              <p className="mt-2 text-sm leading-6 text-slate-600">अवांछित संपर्क टाळण्यासाठी सदस्याच्या प्रोफाइलवरून त्याला ब्लॉक करता येते.</p>
+            </article>
+            <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <h3 className="font-bold text-slate-900">🗑️ खाते हटवण्याचा पर्याय</h3>
+              <p className="mt-2 text-sm leading-6 text-slate-600">Dashboard मधील Delete Account पर्यायातून पासवर्डची पुष्टी करून खाते आणि संबंधित माहिती हटवण्याची विनंती करता येते.</p>
+            </article>
+          </div>
+          <p className="mt-4 text-sm text-slate-600">
+            माहिती कशी वापरली जाते हे <Link href="/privacy-policy" className="font-semibold text-pink-700 underline">गोपनीयता धोरणात</Link> वाचा. मदतीसाठी <Link href="/contact-us" className="font-semibold text-pink-700 underline">आमच्याशी संपर्क करा</Link>.
+          </p>
+        </div>
+      </section>
+
+      {/* Profiles */}
+
+      <section className="max-w-6xl mx-auto px-4 py-16">
+        <ProfileFilters />
+        <h3 className="text-3xl font-bold mb-3">
+          {profiles.length > 0 ? "नवीन प्रोफाइल" : databaseAvailable ? "नवीन प्रोफाइल" : "उदाहरण प्रोफाइल"}
+        </h3>
+        {!databaseAvailable && (
+          <p className="mb-8 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+            ही पाच प्रोफाइल फक्त डेमो दाखवण्यासाठी काल्पनिक नमुने आहेत. ती वास्तविक सदस्यांची प्रोफाइल नाहीत.
+          </p>
+        )}
+        {databaseAvailable && profiles.length === 0 && (
+          <p className={`mb-8 rounded-lg p-4 text-sm ${profilesLoadError ? "border border-rose-300 bg-rose-50 text-rose-900" : "border border-slate-200 bg-white text-slate-700"}`}>
+            {profilesLoadError
+              ? `प्रोफाइल लोड करता आली नाही. ${profilesLoadErrorDetail || "Database schema आणि server logs तपासा."}`
+              : filters.gender || filters.district
+                ? "या शोधासाठी प्रोफाइल सापडल्या नाहीत."
+                : "अजून कोणत्याही सदस्याने प्रोफाइल तयार केलेली नाही."}
+          </p>
+        )}
+
+        <ProfileGrid
+          initialProfiles={profiles}
+          demoProfiles={getDemoProfiles()}
+          initialHasMore={hasMoreProfiles}
+          databaseAvailable={databaseAvailable}
+          filters={filters}
+          currentUserId={currentUser?.isDemo ? null : currentUser?.id || null}
+          isLoggedIn={Boolean(currentUser)}
+          isPremium={isPremium}
+          likedIds={likedIds.map(Number)}
+        />
+      </section>
+
       <section className="border-y border-pink-100 bg-gradient-to-br from-pink-50 via-white to-violet-50 py-12">
         <div className="mx-auto grid max-w-6xl gap-8 px-4 lg:grid-cols-[0.9fr_1.1fr] lg:items-center">
           <div>
@@ -215,40 +283,51 @@ export default async function Home({ searchParams }) {
         </div>
       </section>
 
-      {/* Profiles */}
-
-      <section className="max-w-6xl mx-auto px-4 py-16">
-        <ProfileFilters />
-        <h3 className="text-3xl font-bold mb-3">
-          {profiles.length > 0 ? "नवीन प्रोफाइल" : databaseAvailable ? "नवीन प्रोफाइल" : "उदाहरण प्रोफाइल"}
-        </h3>
-        {!databaseAvailable && (
-          <p className="mb-8 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
-            ही पाच प्रोफाइल फक्त डेमो दाखवण्यासाठी काल्पनिक नमुने आहेत. ती वास्तविक सदस्यांची प्रोफाइल नाहीत.
-          </p>
-        )}
-        {databaseAvailable && profiles.length === 0 && (
-          <p className={`mb-8 rounded-lg p-4 text-sm ${profilesLoadError ? "border border-rose-300 bg-rose-50 text-rose-900" : "border border-slate-200 bg-white text-slate-700"}`}>
-            {profilesLoadError
-              ? `प्रोफाइल लोड करता आली नाही. ${profilesLoadErrorDetail || "Database schema आणि server logs तपासा."}`
-              : filters.gender || filters.district
-                ? "या शोधासाठी प्रोफाइल सापडल्या नाहीत."
-                : "अजून कोणत्याही सदस्याने प्रोफाइल तयार केलेली नाही."}
-          </p>
-        )}
-
-        <ProfileGrid
-          initialProfiles={profiles}
-          demoProfiles={getDemoProfiles()}
-          initialHasMore={hasMoreProfiles}
-          databaseAvailable={databaseAvailable}
-          filters={filters}
-          currentUserId={currentUser?.isDemo ? null : currentUser?.id || null}
-          isLoggedIn={Boolean(currentUser)}
-          isPremium={isPremium}
-          likedIds={likedIds.map(Number)}
-        />
+      <section className="bg-white py-12">
+        <div className="mx-auto max-w-4xl px-4">
+          <p className="text-center font-semibold text-pink-600">सामान्य प्रश्न</p>
+          <h2 className="mt-2 text-center text-3xl font-bold text-slate-900">नोंदणी आणि सदस्यत्वाबद्दल</h2>
+          <div className="mt-7 space-y-3">
+            <details className="group rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+              <summary className="cursor-pointer list-none pr-8 font-semibold text-slate-900 marker:content-none">
+                नोंदणी आणि स्वतःचा बायोडाटा तयार करण्यासाठी पैसे लागतात का?
+                <span className="float-right text-pink-600 group-open:rotate-45" aria-hidden="true">＋</span>
+              </summary>
+              <p className="mt-3 leading-7 text-slate-600">नाही. खाते तयार करणे आणि स्वतःची प्रोफाइल किंवा बायोडाटा भरणे मोफत आहे.</p>
+            </details>
+            <details className="group rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+              <summary className="cursor-pointer list-none pr-8 font-semibold text-slate-900 marker:content-none">
+                Premium कधी घ्यावे आणि त्याची किंमत किती आहे?
+                <span className="float-right text-pink-600 group-open:rotate-45" aria-hidden="true">＋</span>
+              </summary>
+              <p className="mt-3 leading-7 text-slate-600">इतर सदस्यांशी संपर्क आणि दाखवलेल्या Premium सुविधांची गरज असेल तेव्हाच घ्या. सध्या सदस्यत्व ₹200 / 12 महिने आहे; पेमेंटपूर्वी सदस्यत्व पृष्ठावरील तपशील तपासा. आपोआप नूतनीकरण होत नाही.</p>
+            </details>
+            <details className="group rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+              <summary className="cursor-pointer list-none pr-8 font-semibold text-slate-900 marker:content-none">
+                खाजगी प्रोफाइलला संपर्क कसा करायचा?
+                <span className="float-right text-pink-600 group-open:rotate-45" aria-hidden="true">＋</span>
+              </summary>
+              <p className="mt-3 leading-7 text-slate-600">संपर्क विनंती पाठवा. प्रोफाइलधारकाने ती स्वीकारल्यानंतरच पात्र सदस्य संदेश किंवा कॉल करू शकतात.</p>
+            </details>
+            <details className="group rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+              <summary className="cursor-pointer list-none pr-8 font-semibold text-slate-900 marker:content-none">
+                प्रोफाइलची माहिती किंवा फोटो पूर्णपणे पडताळलेले असतात का?
+                <span className="float-right text-pink-600 group-open:rotate-45" aria-hidden="true">＋</span>
+              </summary>
+              <p className="mt-3 leading-7 text-slate-600">प्रोफाइलमधील माहिती सदस्यांनी दिलेली असते; प्रत्येक तपशीलाची स्वतंत्र पडताळणी झाल्याचा दावा आम्ही करत नाही. संपर्क किंवा निर्णय घेण्यापूर्वी माहिती स्वतः तपासा.</p>
+            </details>
+            <details className="group rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+              <summary className="cursor-pointer list-none pr-8 font-semibold text-slate-900 marker:content-none">
+                मला खाते बंद करायचे असल्यास काय करावे?
+                <span className="float-right text-pink-600 group-open:rotate-45" aria-hidden="true">＋</span>
+              </summary>
+              <p className="mt-3 leading-7 text-slate-600">लॉगिन करून Dashboard → Delete Account येथे जा. पासवर्ड आणि पुष्टी दिल्यानंतर खाते व संबंधित माहिती हटवली जाते. कायद्याने आवश्यक असलेले काही रेकॉर्ड ठेवावे लागू शकतात.</p>
+            </details>
+          </div>
+        </div>
       </section>
+
+
 
     </main>
   );

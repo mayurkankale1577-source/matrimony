@@ -6,6 +6,7 @@ import db from "@/lib/db";
 import cloudinary from "@/lib/cloudinary";
 import { notifyNewProfile } from "@/lib/notifications";
 import { PROFILE_FOR_VALUES } from "@/lib/profile-for";
+import { normalizeCustomProfileFields } from "@/lib/custom-profile-fields";
 
 export async function PUT(request) {
   try {
@@ -106,6 +107,13 @@ export async function PUT(request) {
     const mobile = formData.get("mobile");
 
     const email = formData.get("email");
+    const customFieldsInput = String(formData.get("custom_fields") || "{}");
+    let customFields;
+    try {
+      customFields = normalizeCustomProfileFields(JSON.parse(customFieldsInput));
+    } catch {
+      return NextResponse.json({ message: "अतिरिक्त माहिती योग्य स्वरूपात द्या." }, { status: 400 });
+    }
     const visibility = String(formData.get("visibility") || "public");
     if (!["public", "private"].includes(visibility)) {
       return NextResponse.json({ message: "Invalid profile visibility." }, { status: 400 });
@@ -127,6 +135,13 @@ export async function PUT(request) {
     if (!profileForColumn.length) {
       return NextResponse.json(
         { message: "Database setup required: run database/profile-for.sql, then try again." },
+        { status: 503 }
+      );
+    }
+    const [customFieldsColumn] = await db.query("SHOW COLUMNS FROM profiles LIKE 'custom_fields'");
+    if (!customFieldsColumn.length) {
+      return NextResponse.json(
+        { message: "अतिरिक्त fields सुरू करण्यासाठी database/custom-profile-fields.sql database मध्ये run करा." },
         { status: 503 }
       );
     }
@@ -216,13 +231,14 @@ export async function PUT(request) {
   mothe_baba,
   mavshi,
   aatemama,
+  custom_fields,
   visibility,
   profile_for
 )
 VALUES
 (
   ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-  ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+  ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
 )
         `,
         [
@@ -261,6 +277,7 @@ VALUES
           mothe_baba,
           mavshi,
           aatemama,
+          JSON.stringify(customFields),
           visibility,
           profileFor,
         ]
@@ -303,6 +320,7 @@ aatemama = ?,
   mobile = ?,
   
   email = ?,
+  custom_fields = ?,
   visibility = ?,
   profile_for = ?
 
@@ -341,6 +359,7 @@ WHERE user_id = ?
           mobile,
 
           email,
+          JSON.stringify(customFields),
           visibility,
           profileFor,
 

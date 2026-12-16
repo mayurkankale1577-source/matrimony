@@ -4,7 +4,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import LikeButton from "@/app/components/LikeButton";
-import { getProfileForLabel } from "@/lib/profile-for";
 
 function ProfileCard({ profile, isDemo, currentUserId, isLoggedIn, isPremium, likedIds }) {
   const isPrivate = !isDemo && profile.visibility === "private";
@@ -31,9 +30,6 @@ function ProfileCard({ profile, isDemo, currentUserId, isLoggedIn, isPremium, li
 
       <div className="p-4">
         <h4 className="text-lg font-bold">{profile.full_name}</h4>
-        {profile.profile_for && profile.profile_for !== "self" && (
-          <p className="text-sm font-medium text-pink-700">{getProfileForLabel(profile.profile_for)} प्रोफाइल</p>
-        )}
 
         {isPrivate ? (
           <p className="mt-1 text-sm text-violet-700">खाजगी प्रोफाइल · माहिती पाहण्यासाठी विनंती पाठवा</p>

@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import { PROFILE_FOR_OPTIONS } from "@/lib/profile-for";
+import { normalizeCustomProfileFields } from "@/lib/custom-profile-fields";
 
 export default function ProfilePage() {
   const [loading, setLoading] = useState(true);
@@ -43,6 +44,7 @@ export default function ProfilePage() {
     mobile: "",
     whatsapp: "",
     email: "",
+    custom_fields: { personal: [], family: [] },
   });
 
   const [photo, setPhoto] = useState(null);
@@ -110,6 +112,7 @@ export default function ProfilePage() {
           whatsapp: data.profile.whatsapp || "",
 
           email: data.profile.email || "",
+          custom_fields: normalizeCustomProfileFields(data.profile.custom_fields),
         });
       }
     } catch (error) {
@@ -126,15 +129,101 @@ export default function ProfilePage() {
     });
   };
 
+  const updateCustomField = (section, index, key, value) => {
+    setForm((current) => ({
+      ...current,
+      custom_fields: {
+        ...current.custom_fields,
+        [section]: current.custom_fields[section].map((field, fieldIndex) =>
+          fieldIndex === index ? { ...field, [key]: value } : field
+        ),
+      },
+    }));
+  };
+
+  const addCustomField = (section) => {
+    setForm((current) => ({
+      ...current,
+      custom_fields: {
+        ...current.custom_fields,
+        [section]: [...current.custom_fields[section], { label: "", value: "" }],
+      },
+    }));
+  };
+
+  const removeCustomField = (section, index) => {
+    setForm((current) => ({
+      ...current,
+      custom_fields: {
+        ...current.custom_fields,
+        [section]: current.custom_fields[section].filter((_, fieldIndex) => fieldIndex !== index),
+      },
+    }));
+  };
+
+  const renderCustomFields = (section) => (
+    <div className="mt-5 rounded-xl border border-pink-200 bg-pink-50/50 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 className="font-semibold text-gray-800">अतिरिक्त माहिती</h3>
+        </div>
+        <button
+          type="button"
+          onClick={() => addCustomField(section)}
+          disabled={isDemo || form.custom_fields[section].length >= 12}
+          className="rounded-lg border border-pink-300 bg-white px-4 py-2 font-medium text-pink-700 hover:bg-pink-100 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          + माहिती जोडा
+        </button>
+      </div>
+      {form.custom_fields[section].map((field, index) => (
+        <div key={`${section}-${index}`} className="mt-4 grid gap-3 rounded-lg border border-pink-100 bg-white p-3 md:grid-cols-[1fr_2fr_auto] md:items-start">
+          <div>
+            <label className="mb-1 block text-sm font-medium">Field चे नाव</label>
+            <input
+              value={field.label}
+              maxLength={40}
+              onChange={(event) => updateCustomField(section, index, "label", event.target.value)}
+              placeholder="उदा. कॉलेज"
+              className="w-full rounded-lg border p-3"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-sm font-medium">माहिती</label>
+            <textarea
+              value={field.value}
+              maxLength={1000}
+              rows={2}
+              onChange={(event) => updateCustomField(section, index, "value", event.target.value)}
+              placeholder="माहिती लिहा"
+              className="w-full rounded-lg border p-3"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => removeCustomField(section, index)}
+            className="rounded-lg border border-red-200 px-3 py-2 text-red-700 hover:bg-red-50"
+          >
+            काढा
+          </button>
+        </div>
+      ))}
+      {form.custom_fields[section].length >= 12 && (
+        <p className="mt-2 text-sm text-gray-600">एका विभागात जास्तीत जास्त 12 अतिरिक्त fields जोडता येतील.</p>
+      )}
+    </div>
+  );
+
   const updateProfile = async (e) => {
     e.preventDefault();
     if (isDemo) return;
 
     const formData = new FormData();
 
-    Object.keys(form).forEach((key) => {
-      formData.append(key, form[key]);
+    Object.entries(form).forEach(([key, value]) => {
+      if (key !== "custom_fields") formData.append(key, value);
     });
+    formData.append("custom_fields", JSON.stringify(form.custom_fields));
 
     if (photo) {
       formData.append("photo", photo);
@@ -382,14 +471,14 @@ className="space-y-10"
 
     <div>
       <label className="font-medium block mb-2">
-        कुळदेवत
+        कुलदैवत
       </label>
 
       <input
         name="mother_tongue"
         value={form.mother_tongue}
         onChange={handleChange}
-        placeholder="कुळदेवत"
+        placeholder="कुलदैवत"
         className="w-full border rounded-lg p-3"
       />
     </div>
@@ -463,6 +552,8 @@ className="space-y-10"
 
   </div>
 </div>
+
+{renderCustomFields("personal")}
 
 <div className="rounded-xl border border-violet-200 bg-violet-50 p-5">
   <label htmlFor="profile-visibility" className="block font-semibold text-violet-950">
@@ -645,6 +736,8 @@ className="space-y-10"
   </div>
 </div>
 
+{renderCustomFields("family")}
+
 {/* Partner Preference */}
 
 <div>
@@ -675,6 +768,22 @@ className="space-y-10"
   </h2>
 
   <div>
+    <label className="font-medium block mb-2" htmlFor="profile-mobile">
+      मोबाईल क्रमांक
+    </label>
+    <input
+      id="profile-mobile"
+      type="tel"
+      name="mobile"
+      value={form.mobile}
+      onChange={handleChange}
+      placeholder="उदा. +91 98765 43210"
+      className="mb-5 w-full rounded-lg border p-3"
+    />
+    <p className="-mt-3 mb-5 text-sm text-gray-500">हा क्रमांक Premium सदस्यांना कॉलसाठी दिसेल.</p>
+  </div>
+
+  <div>
     <label className="font-medium block mb-2">
       पत्ता व संपर्क
     </label>
@@ -684,7 +793,7 @@ className="space-y-10"
       value={form.address}
       onChange={handleChange}
       rows={5}
-      placeholder="संपूर्ण पत्ता, मोबाईल क्रमांक व इतर संपर्क माहिती"
+      placeholder="संपूर्ण पत्ता व इतर संपर्क माहिती"
       className="w-full border rounded-lg p-3"
     />
   </div>

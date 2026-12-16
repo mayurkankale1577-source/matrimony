@@ -49,7 +49,7 @@ const getCachedProfiles = unstable_cache(
       FROM users
       INNER JOIN profiles ON users.id = profiles.user_id
       LEFT JOIN photos ON users.id = photos.user_id AND photos.is_primary = 1
-      WHERE 1 = 1
+      WHERE LOWER(COALESCE(users.role, 'user')) <> 'admin'
     `;
     const params = [];
     if (gender) {
@@ -64,7 +64,7 @@ const getCachedProfiles = unstable_cache(
     const [rows] = await db.query(sql, params);
     return rows;
   },
-  ["profile-list-v3"],
+  ["profile-list-v4"],
   { revalidate: 300, tags: ["public-profiles"] }
 );
 
@@ -125,6 +125,9 @@ export async function getProfilesPage(filters = {}, { page = 1, pageSize = 9, ex
       WHERE 1 = 1
     `;
     const params = [];
+    if (userColumns.has("role")) {
+      sql += " AND LOWER(COALESCE(users.role, 'user')) <> 'admin'";
+    }
     if (gender) {
       if (userColumns.has("gender")) {
         sql += " AND LOWER(users.gender) = ?";
@@ -202,6 +205,10 @@ export async function getProfileById(id) {
   }
 
   try {
+    const [customFieldColumns] = await db.query("SHOW COLUMNS FROM profiles LIKE 'custom_fields'");
+    const customFieldsSelect = customFieldColumns.length
+      ? "profiles.custom_fields"
+      : "NULL AS custom_fields";
     const [rows] = await db.query(
       `
       SELECT
@@ -240,6 +247,7 @@ export async function getProfileById(id) {
         profiles.mothe_baba,
         profiles.mavshi,
         profiles.aatemama,
+        ${customFieldsSelect},
 
         photos.image_url
 
@@ -253,6 +261,7 @@ export async function getProfileById(id) {
       AND photos.is_primary = 1
 
       WHERE users.id = ?
+        AND LOWER(COALESCE(users.role, 'user')) <> 'admin'
       `,
       [id]
     );

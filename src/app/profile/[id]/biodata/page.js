@@ -9,6 +9,7 @@ import db from "@/lib/db";
 import { getBlurredProfileImageUrl } from "@/lib/profile-image";
 import { hasActivePremium } from "@/services/user.service";
 import { getContactState } from "@/lib/contact-access";
+import { normalizeCustomProfileFields } from "@/lib/custom-profile-fields";
 
 function casteLabel(value) {
   return ({ "Maratha Patil": "मराठा पाटील", Deshmukh: "देशमुख" })[value] || value || "-";
@@ -57,6 +58,8 @@ if (token) {
     );
   }
 
+  const customFields = normalizeCustomProfileFields(profile.custom_fields);
+
   if (!profile.isDemo) {
     const isOwner = Boolean(viewer && !viewer.isDemo && Number(viewer.id) === Number(profile.id));
     let contactState = { blocked: false, requestStatus: null };
@@ -83,16 +86,16 @@ if (token) {
   }
 
   return (
-    <div className="bg-pink-100 min-h-screen py-10">
+    <div className="min-h-screen bg-gradient-to-br from-rose-50 via-white to-violet-100 py-10 print:bg-white print:py-0">
 
       <div
         id="biodata"
-        className="max-w-4xl mx-auto bg-white border-[8px] border-pink-500 rounded-xl shadow-xl p-8"
+        className="biodata-paper mx-auto max-w-4xl rounded-2xl border-2 border-pink-200 p-8 shadow-xl"
       >
 
        
 
-        <div className="text-center">
+        <div className="biodata-title text-center">
 
           <h2 className="text-red-700 text-xl font-bold">
             ॥ श्री गणेशाय नमः ॥
@@ -110,7 +113,7 @@ if (token) {
 
         
 
-        <div className="grid md:grid-cols-3 gap-8 mt-10">
+        <div className="biodata-identity grid md:grid-cols-3 gap-8 mt-10">
 
           <div className="flex justify-center">
 
@@ -121,7 +124,7 @@ if (token) {
                 width={224}
                 height={288}
                 sizes="224px"
-                className="w-56 h-72 object-cover border-4 border-pink-500 rounded-lg"
+                className="biodata-photo w-56 h-72 object-cover border-4 border-pink-500 rounded-lg"
               />
             ) : getBlurredProfileImageUrl(profile.image_url) ? (
               <Image
@@ -130,17 +133,17 @@ if (token) {
                 width={224}
                 height={288}
                 sizes="224px"
-                className="w-56 h-72 object-cover border-4 border-pink-500 rounded-lg"
+                className="biodata-photo w-56 h-72 object-cover border-4 border-pink-500 rounded-lg"
               />
             ) : (
-              <div className="w-56 h-72 flex items-center justify-center border-4 border-pink-500 rounded-lg bg-pink-100 text-5xl">
+              <div className="biodata-photo w-56 h-72 flex items-center justify-center border-4 border-pink-500 rounded-lg bg-pink-100 text-5xl">
                 🔒
               </div>
             )}
 
           </div>
 
-          <div className="md:col-span-2">
+          <div className="biodata-summary md:col-span-2">
 
             <table className="w-full border-collapse">
 
@@ -148,7 +151,7 @@ if (token) {
 
                 <tr>
                   <td className="border p-3 font-semibold w-44">
-                    पूर्ण नाव
+                    पूर्ण नाव:
                   </td>
 
                   <td className="border p-3">
@@ -158,7 +161,7 @@ if (token) {
 
                 <tr>
                   <td className="border p-3 font-semibold">
-                    जात
+                    जात:
                   </td>
 
                   <td className="border p-3">
@@ -168,7 +171,7 @@ if (token) {
 
                 <tr>
                   <td className="border p-3 font-semibold">
-                    शिक्षण
+                    शिक्षण:
                   </td>
 
                   <td className="border p-3">
@@ -178,7 +181,7 @@ if (token) {
 
                 <tr>
                   <td className="border p-3 font-semibold">
-                    व्यवसाय
+                    व्यवसाय:
                   </td>
 
                   <td className="border p-3">
@@ -188,7 +191,7 @@ if (token) {
 
                 <tr>
                   <td className="border p-3 font-semibold">
-                    उंची
+                    उंची:
                   </td>
 
                   <td className="border p-3">
@@ -215,10 +218,7 @@ if (token) {
           <div className="mt-5 grid grid-cols-2 gap-4">
 
             <div className="border p-3 rounded">
-              <strong>जन्म तारीख</strong>
-
-              <br />
-
+              <strong>जन्म तारीख:</strong>{" "}
               {profile.birth_date
                 ? new Date(
                     profile.birth_date
@@ -227,28 +227,25 @@ if (token) {
             </div>
 
             <div className="border p-3 rounded">
-              <strong>जन्म ठिकाण</strong>
-
-              <br />
-
+              <strong>जन्म ठिकाण:</strong>{" "}
               {profile.birth_place}
             </div>
 
             <div className="border p-3 rounded">
-              <strong>मातृभाषा</strong>
-
-              <br />
-
+              <strong>कुलदैवत:</strong>{" "}
               {profile.mother_tongue}
             </div>
 
             <div className="border p-3 rounded">
-              <strong>वार्षिक उत्पन्न</strong>
-
-              <br />
-
+              <strong>वार्षिक उत्पन्न:</strong>{" "}
               {profile.annual_income}
             </div>
+
+            {customFields.personal.map((field, index) => (
+              <div key={`personal-${index}`} className="border p-3 rounded whitespace-pre-line">
+                <strong>{field.label}:</strong>{" "}{field.value}
+              </div>
+            ))}
 
           </div>
 
@@ -264,102 +261,92 @@ if (token) {
             कौटुंबिक माहिती
           </h2>
 
-          <div className="mt-5 grid grid-cols-2 gap-4">
+          <div className="biodata-family-grid mt-5 columns-1 gap-4 md:columns-2">
 
-            <div className="border p-3 rounded">
-              <strong>वडिलांचे नाव</strong>
-              <br />
+            <div className="mb-4 break-inside-avoid border p-3 rounded">
+              <strong>वडिलांचे नाव:</strong>{" "}
               {profile.father_name || "-"}
             </div>
 
-            <div className="border p-3 rounded">
-              <strong>वडिलांचा व्यवसाय</strong>
-              <br />
+            <div className="mb-4 break-inside-avoid border p-3 rounded">
+              <strong>वडिलांचा व्यवसाय:</strong>{" "}
               {profile.father_occupation || "-"}
             </div>
 
-            <div className="border p-3 rounded">
-              <strong>आईचे नाव</strong>
-              <br />
+            <div className="mb-4 break-inside-avoid border p-3 rounded">
+              <strong>आईचे नाव:</strong>{" "}
               {profile.mother_name || "-"}
             </div>
 
-            <div className="border p-3 rounded">
-              <strong>भाऊ</strong>
-              <br />
+            <div className="mb-4 break-inside-avoid border p-3 rounded">
+              <strong>भाऊ:</strong>{" "}
               {profile.brothers || "-"}
             </div>
 
-            <div className="border p-3 rounded">
-              <strong>बहिण</strong>
-              <br />
+            <div className="mb-4 break-inside-avoid border p-3 rounded">
+              <strong>बहिण:</strong>{" "}
               {profile.sisters || "-"}
             </div>
 
-            <div className="border p-3 rounded">
-              <strong>मामा</strong>
-              <br />
+            <div className="mb-4 break-inside-avoid border p-3 rounded">
+              <strong>मामा:</strong>{" "}
               {profile.maternal_uncle || "-"}
             </div>
 
-            <div className="border p-3 rounded">
-              <strong>काका</strong>
-              <br />
+            <div className="mb-4 break-inside-avoid border p-3 rounded">
+              <strong>काका:</strong>{" "}
               {profile.kaka_name || "-"}
             </div>
 
-            <div className="border p-3 rounded">
-              <strong>मोठे बाबा</strong>
-              <br />
+            <div className="mb-4 break-inside-avoid border p-3 rounded">
+              <strong>मोठे बाबा:</strong>{" "}
               {profile.mothe_baba || "-"}
             </div>
 
-            <div className="border p-3 rounded">
-              <strong>मावशी</strong>
-              <br />
+            <div className="mb-4 break-inside-avoid border p-3 rounded">
+              <strong>मावशी:</strong>{" "}
               {profile.mavshi || "-"}
             </div>
 
-            <div className="border p-3 rounded">
-              <strong>आतेमामा</strong>
-              <br />
+            <div className="mb-4 break-inside-avoid border p-3 rounded">
+              <strong>आतेमामा:</strong>{" "}
               {profile.aatemama || "-"}
             </div>
+
+            {customFields.family.map((field, index) => (
+              <div key={`family-${index}`} className="mb-4 break-inside-avoid border p-3 rounded whitespace-pre-line">
+                <strong>{field.label}:</strong>{" "}{field.value}
+              </div>
+            ))}
 
           </div>
 
         </div>
  
 
-        <div className="mt-10">
-
-          <h2 className="bg-pink-600 text-white px-5 py-3 rounded font-bold text-xl">
-            माझ्याबद्दल
-          </h2>
-
-          <div className="border rounded p-5 mt-5 leading-8">
-
-            {profile.about_me || "माहिती उपलब्ध नाही"}
-
+        {profile.about_me?.trim() && (
+          <div className="mt-10">
+            <h2 className="bg-pink-600 text-white px-5 py-3 rounded font-bold text-xl">
+              माझ्याबद्दल
+            </h2>
+            <div className="border rounded p-5 mt-5 leading-8">
+              {profile.about_me}
+            </div>
           </div>
-
-        </div>
+        )}
 
         
 
-        <div className="mt-10">
-
-          <h2 className="bg-pink-600 text-white px-5 py-3 rounded font-bold text-xl">
-            जोडीदार अपेक्षा
-          </h2>
-
-          <div className="border rounded p-5 mt-5 leading-8">
-
-            {profile.partner_preference || "माहिती उपलब्ध नाही"}
-
+        {profile.partner_preference?.trim() && (
+          <div className="mt-10">
+            <h2 className="bg-pink-600 text-white px-5 py-3 rounded font-bold text-xl">
+              जोडीदार अपेक्षा
+            </h2>
+            <div className="border rounded p-5 mt-5 leading-8">
+              {profile.partner_preference}
+            </div>
           </div>
-
-        </div>
+        )}
 
  
 
@@ -373,22 +360,9 @@ if (token) {
 
   <div className="grid grid-cols-2 gap-4 mt-5">
 
-    <div className="border p-3 rounded">
-      <strong>मोबाईल क्रमांक</strong>
-      <br />
-      {profile.mobile || "-"}
-    </div>
-
-    <div className="border p-3 rounded">
-      <strong>ई-मेल</strong>
-      <br />
-      {profile.email || "-"}
-    </div>
-
-    <div className="border p-3 rounded col-span-2">
-      <strong>पत्ता</strong>
-      <br />
-      {profile.address || "-"}
+    <div className="border p-3 rounded col-span-2 whitespace-pre-line break-words">
+      <strong>पत्ता व संपर्क माहिती:</strong>{" "}
+      {profile.address || "माहिती उपलब्ध नाही"}
     </div>
 
   </div>
@@ -402,7 +376,7 @@ if (token) {
     </div>
 
     <h3 className="text-2xl font-bold text-pink-600 mt-4">
-      Premium Members Only
+      फक्त Premium सदस्यांसाठी
     </h3>
 
     <p className="mt-3 text-gray-600">

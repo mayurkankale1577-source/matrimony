@@ -14,7 +14,7 @@ export default async function Navbar() {
   const loggedIn = !!user;
 
   return (
-    <nav className="bg-white shadow sticky top-0 z-50">
+    <nav className="bg-white shadow sticky top-0 z-50 print:hidden">
       <div className="max-w-6xl mx-auto px-4 py-4 flex justify-between items-center">
 
         <Link
