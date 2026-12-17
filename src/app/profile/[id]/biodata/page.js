@@ -6,7 +6,7 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { verifyToken } from "@/lib/auth";
 import db from "@/lib/db";
-import { getBlurredProfileImageUrl } from "@/lib/profile-image";
+import { getBlurredProfileImageUrl, getPremiumProfileImageUrl } from "@/lib/profile-image";
 import { hasActivePremium } from "@/services/user.service";
 import { getContactState } from "@/lib/contact-access";
 import { normalizeCustomProfileFields } from "@/lib/custom-profile-fields";
@@ -119,10 +119,11 @@ if (token) {
 
             {isPremium && profile.image_url ? (
               <Image
-                src={profile.image_url}
+                src={getPremiumProfileImageUrl(profile.image_url, { width: 480, height: 640 })}
                 alt={profile.user_full_name}
                 width={224}
                 height={288}
+                unoptimized
                 sizes="224px"
                 className="biodata-photo w-56 h-72 object-cover border-4 border-pink-500 rounded-lg"
               />
@@ -132,6 +133,7 @@ if (token) {
                 alt="Blurred profile photo"
                 width={224}
                 height={288}
+                unoptimized
                 sizes="224px"
                 className="biodata-photo w-56 h-72 object-cover border-4 border-pink-500 rounded-lg"
               />

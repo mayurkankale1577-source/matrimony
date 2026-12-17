@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { verifyToken } from "@/lib/auth";
 import db from "@/lib/db";
 import { getDemoAccountProfile } from "@/lib/demo-profiles";
+import { hasActivePremium } from "@/services/user.service";
 
 export async function GET() {
   try {
@@ -24,6 +25,7 @@ export async function GET() {
       const demoProfile = getDemoAccountProfile();
       return NextResponse.json({
         isDemo: true,
+        isPremium: true,
         profile: {
           ...demoProfile,
           full_name: demoProfile.user_full_name,
@@ -42,6 +44,9 @@ export async function GET() {
   users.full_name,
   users.email,
   users.gender,
+  users.is_premium,
+  users.premium_expiry,
+  (users.premium_expiry IS NULL OR users.premium_expiry >= NOW()) AS premium_active,
 
    
   profiles.birth_date,
@@ -101,6 +106,8 @@ profiles.aatemama,
     }
 
     return NextResponse.json({
+      isPremium: hasActivePremium(rows[0]),
+      premiumExpiry: rows[0]?.premium_expiry || null,
       profile: rows[0] ? { ...rows[0], custom_fields: customFields } : null,
     });
   } catch (error) {

@@ -12,8 +12,8 @@ const nextConfig = {
       },
     ],
     formats: ["image/avif", "image/webp"],
-    // Keep the optimized-image cache useful without retaining member photos for too long.
-    minimumCacheTTL: 60 * 60 * 4,
+    // Keep URL-versioned profile images in Next's image cache for a day.
+    minimumCacheTTL: 60 * 60 * 24,
   },
 };
 

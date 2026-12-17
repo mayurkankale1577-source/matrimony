@@ -7,6 +7,9 @@ import cloudinary from "@/lib/cloudinary";
 import { notifyNewProfile } from "@/lib/notifications";
 import { PROFILE_FOR_VALUES } from "@/lib/profile-for";
 import { normalizeCustomProfileFields } from "@/lib/custom-profile-fields";
+import { hasActivePremium } from "@/services/user.service";
+import { getCanonicalDistrict } from "@/lib/maharashtra-districts";
+import { getCloudinaryProfilePublicId, getProfileUploadOptions } from "@/lib/profile-image";
 
 export async function PUT(request) {
   try {
@@ -59,7 +62,11 @@ export async function PUT(request) {
     const birth_date = formData.get("birth_date") || null;
 
     const birth_place = formData.get("birth_place");
-    const district = formData.get("district");
+    const submittedDistrict = String(formData.get("district") || "").trim();
+    const district = submittedDistrict ? getCanonicalDistrict(submittedDistrict) : "";
+    if (submittedDistrict && !district) {
+      return NextResponse.json({ message: "कृपया यादीतील जिल्हा निवडा." }, { status: 400 });
+    }
 
     const religion = String(formData.get("religion") || "").trim();
     if (religion && !["Maratha Patil", "Deshmukh"].includes(religion)) {
@@ -83,6 +90,25 @@ export async function PUT(request) {
     const removePhoto = formData.get("removePhoto") === "true";
 
     const photo = formData.get("photo");
+    if (photo && typeof photo !== "string" && photo.size > 15 * 1024 * 1024) {
+      return NextResponse.json({ message: "फोटो 15 MB पेक्षा लहान असावा." }, { status: 413 });
+    }
+    if (photo && typeof photo !== "string" && photo.size > 0 && !["image/jpeg", "image/png", "image/webp", "image/avif"].includes(photo.type)) {
+      return NextResponse.json({ message: "कृपया JPEG, PNG, WebP किंवा AVIF image निवडा." }, { status: 400 });
+    }
+
+    if (photo && photo.name && photo.size > 0) {
+      const [premiumRows] = await db.query(
+        "SELECT is_premium, (premium_expiry IS NULL OR premium_expiry >= NOW()) AS premium_active FROM users WHERE id = ? LIMIT 1",
+        [user.id]
+      );
+      if (!hasActivePremium(premiumRows[0])) {
+        return NextResponse.json(
+          { message: "फोटो अपलोड किंवा बदलण्यासाठी Premium सदस्यत्व आवश्यक आहे." },
+          { status: 403 }
+        );
+      }
+    }
 
     const father_name = formData.get("father_name");
     const kaka_name = formData.get("kaka_name");
@@ -371,18 +397,19 @@ WHERE user_id = ?
     // REMOVE PHOTO
 
     if (removePhoto) {
-      console.log("REMOVE PHOTO =>", removePhoto);
-      console.log("USER ID =>", user.id);
+      const [oldPhotos] = await db.query("SELECT image_url FROM photos WHERE user_id = ?", [user.id]);
 
-      const [result] = await db.query(
+      await db.query(
         `
           DELETE FROM photos
           WHERE user_id = ?
           `,
         [user.id]
       );
-
-      console.log("DELETE RESULT =>", result);
+      await Promise.allSettled(oldPhotos.map((photoRow) => {
+        const publicId = getCloudinaryProfilePublicId(photoRow.image_url);
+        return publicId ? cloudinary.uploader.destroy(publicId, { resource_type: "image", invalidate: true }) : Promise.resolve();
+      }));
     }
 
     // PHOTO UPLOAD
@@ -397,9 +424,7 @@ WHERE user_id = ?
       let result;
 
       try {
-        result = await cloudinary.uploader.upload(base64, {
-          folder: "matrimony",
-        });
+        result = await cloudinary.uploader.upload(base64, getProfileUploadOptions());
       } catch (error) {
         console.error("Cloudinary Error:", error);
 
@@ -415,7 +440,7 @@ WHERE user_id = ?
 
       const [existingPhoto] = await db.query(
         `
-          SELECT id
+          SELECT image_url
           FROM photos
           WHERE user_id = ?
           `,
@@ -446,6 +471,10 @@ WHERE user_id = ?
           [user.id, result.secure_url]
         );
       }
+      await Promise.allSettled(existingPhoto.map((photoRow) => {
+        const publicId = getCloudinaryProfilePublicId(photoRow.image_url);
+        return publicId ? cloudinary.uploader.destroy(publicId, { resource_type: "image", invalidate: true }) : Promise.resolve();
+      }));
     }
 
     await notifyNewProfile(user.id, full_name).catch((error) => {

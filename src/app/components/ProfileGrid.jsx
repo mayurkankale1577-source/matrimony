@@ -2,12 +2,28 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import LikeButton from "@/app/components/LikeButton";
+import PhoneCallAction from "@/app/components/PhoneCallAction";
 
 function ProfileCard({ profile, isDemo, currentUserId, isLoggedIn, isPremium, likedIds }) {
   const isPrivate = !isDemo && profile.visibility === "private";
+  // The home page profile list currently aliases users.id as profile.id; use
+  // profile.user_id when present, otherwise compare against that aliased id.
+  const profileOwnerId = profile.user_id ?? profile.id;
+  const isOwnProfile = Boolean(currentUserId) && Number(currentUserId) === Number(profileOwnerId);
   const profileHref = isDemo ? `/profile/${profile.id}` : `/profile/${profile.id}`;
+  const contactHref = `${profileHref}#contact`;
+  const needsContactApproval = isPrivate && !profile.contactAllowed;
+  const messageHref = !isLoggedIn
+    ? "/login"
+    : needsContactApproval
+      ? contactHref
+      : isPremium
+        ? `/dashboard/messages/${profile.id}`
+        : "/dashboard/premium";
+  const phoneNumber = String(profile.mobile || "").replace(/[^\d+]/g, "");
 
   return (
     <article className="overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-gray-200">
@@ -21,6 +37,7 @@ function ProfileCard({ profile, isDemo, currentUserId, isLoggedIn, isPremium, li
           alt={isPremium ? `${profile.full_name} यांचा फोटो` : "Blurred profile photo"}
           width={640}
           height={480}
+          unoptimized
           sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
           className="h-72 w-full object-cover object-top"
         />
@@ -69,14 +86,22 @@ function ProfileCard({ profile, isDemo, currentUserId, isLoggedIn, isPremium, li
           </>
         ) : (
           <div className="mt-4 flex flex-wrap items-center gap-2">
-            {currentUserId && !isPrivate && Number(currentUserId) !== Number(profile.id) && (
-              <LikeButton userId={profile.id} initialLiked={likedIds.includes(Number(profile.id))} />
+            {currentUserId && !isPrivate && !isOwnProfile && (
+              <LikeButton userId={profile.id} initialLiked={likedIds.includes(Number(profile.id))} compact />
             )}
             {!isLoggedIn && !isPrivate && (
               <Link href="/login" aria-label="लॉगिन करून आवड दर्शवा" className="flex h-12 items-center gap-2 rounded-lg px-3 hover:bg-pink-50"><span className="text-3xl text-gray-400">♥</span><span>Like</span></Link>
             )}
-            <Link href={`/profile/${profile.id}#contact`} aria-label="संदेश किंवा संपर्क" className="flex h-12 w-12 items-center justify-center rounded-lg border border-gray-300 hover:bg-blue-50"><span className="text-2xl">💬</span></Link>
-            <Link href={`/profile/${profile.id}#contact`} aria-label="फोन संपर्क" className="flex h-12 w-12 items-center justify-center rounded-lg border border-gray-300 hover:bg-green-50"><span className="text-2xl">📞</span></Link>
+            {!isOwnProfile && <Link href={messageHref} aria-label="संदेश" className="flex h-12 w-12 items-center justify-center rounded-lg border border-gray-300 hover:bg-blue-50"><span className="text-2xl">💬</span></Link>}
+            {!isOwnProfile && (needsContactApproval ? (
+              <Link href={contactHref} aria-label="संपर्क विनंती आणि कॉल तपशील" className="flex h-12 w-12 items-center justify-center rounded-lg border border-gray-300 hover:bg-green-50"><span className="text-2xl">📞</span></Link>
+            ) : !isLoggedIn ? (
+              <Link href="/login" aria-label="कॉलसाठी लॉगिन करा" className="flex h-12 w-12 items-center justify-center rounded-lg border border-gray-300 hover:bg-green-50"><span className="text-2xl">📞</span></Link>
+            ) : !isPremium ? (
+              <Link href="/dashboard/premium" aria-label="कॉलसाठी Premium घ्या" className="flex h-12 w-12 items-center justify-center rounded-lg border border-gray-300 hover:bg-green-50"><span className="text-2xl">📞</span></Link>
+            ) : (
+              <PhoneCallAction phone={phoneNumber} className="flex h-12 w-12 items-center justify-center rounded-lg border border-gray-300 text-2xl hover:bg-green-50" />
+            ))}
             <Link href={profileHref} className="min-w-[130px] flex-1 rounded-lg bg-pink-600 px-4 py-3 text-center font-semibold text-white hover:bg-pink-700">प्रोफाइल पहा</Link>
           </div>
         )}
@@ -96,17 +121,33 @@ export default function ProfileGrid({
   isPremium,
   likedIds,
 }) {
+  const router = useRouter();
   const [profiles, setProfiles] = useState(initialProfiles);
   const [hasMore, setHasMore] = useState(initialHasMore);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [page, setPage] = useState(1);
 
+  useEffect(() => {
+    setProfiles(initialProfiles);
+    setHasMore(initialHasMore);
+    setPage(1);
+    setError("");
+  }, [initialProfiles, initialHasMore, databaseAvailable, filters.gender, filters.district]);
+
   const isDemoList = !databaseAvailable;
   const shownProfiles = isDemoList ? demoProfiles : profiles;
 
   async function loadMore() {
     if (loading || !hasMore) return;
+    if (!isLoggedIn) {
+      router.push(`/login?next=${encodeURIComponent("/")}`);
+      return;
+    }
+    if (!isPremium) {
+      router.push("/dashboard/premium");
+      return;
+    }
     setLoading(true);
     setError("");
     const nextPage = page + 1;
@@ -149,7 +190,7 @@ export default function ProfileGrid({
       {!isDemoList && hasMore && (
         <div className="mt-9 text-center">
           <button type="button" onClick={loadMore} disabled={loading} className="rounded-lg bg-pink-600 px-7 py-3 font-semibold text-white hover:bg-pink-700 disabled:cursor-wait disabled:opacity-60">
-            {loading ? "लोड होत आहे…" : "आणखी प्रोफाइल पहा"}
+            {loading ? "लोड होत आहे…" : !isLoggedIn ? "आणखी प्रोफाइलसाठी लॉगिन करा" : !isPremium ? "आणखी प्रोफाइलसाठी Premium घ्या" : "आणखी प्रोफाइल पहा"}
           </button>
           {error && <p role="status" className="mt-3 text-sm text-rose-700">{error}</p>}
         </div>

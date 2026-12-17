@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import LikeButton from "@/app/components/LikeButton";
+import PhoneCallAction from "@/app/components/PhoneCallAction";
 
 export default function MemberContactActions({
   targetId,
@@ -109,9 +110,9 @@ export default function MemberContactActions({
     {showLike && <div className="w-full sm:w-auto"><LikeButton userId={targetId} /></div>}
     <button type="button" disabled={busy} onClick={toggleBlock} className="w-full rounded-xl border border-rose-200 px-5 py-3 font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-60 sm:w-auto">ब्लॉक करा</button>
     <Link href={isPremium ? `/dashboard/messages/${targetId}` : "/dashboard/premium"} className="flex w-full items-center justify-center rounded-xl bg-blue-600 px-4 py-3 text-center font-semibold text-white hover:bg-blue-700 sm:w-auto sm:px-6">💬 संदेश</Link>
-    {isPremium ? phone ? (
-      <a href={`tel:${phone}`} className="flex w-full items-center justify-center rounded-xl bg-emerald-600 px-4 py-3 text-center font-semibold text-white hover:bg-emerald-700 sm:w-auto sm:px-6">📞 कॉल</a>
-    ) : <span className="flex min-h-11 w-full items-center justify-center rounded-xl bg-slate-100 px-3 py-2 text-center text-sm text-slate-600">फोन नंबर जोडलेला नाही</span> : (
+    {isPremium ? (
+      <PhoneCallAction phone={phone} containerClassName="w-full sm:w-11" className="flex h-11 w-full items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-xl text-emerald-700 hover:bg-emerald-100 sm:w-11" />
+    ) : (
       <Link href="/dashboard/premium" className="flex w-full items-center justify-center rounded-xl bg-emerald-600 px-3 py-3 text-center font-semibold text-white hover:bg-emerald-700 sm:w-auto sm:px-6">📞 कॉलसाठी Premium घ्या</Link>
     )}
     {message && <p role="status" className="col-span-2 w-full text-sm text-rose-700 sm:col-span-1">{message}</p>}

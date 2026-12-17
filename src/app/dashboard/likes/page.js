@@ -4,6 +4,8 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { verifyToken } from "@/lib/auth";
 import db from "@/lib/db";
+import { hasActivePremium } from "@/services/user.service";
+import { getProfileThumbnailUrl } from "@/lib/profile-image";
 
 export default async function LikesPage() {
   const cookieStore = await cookies();
@@ -11,10 +13,16 @@ export default async function LikesPage() {
   const user = token ? verifyToken(token) : null;
   if (!user) redirect("/login");
 
+  let isPremium = false;
   let likedUsers = [];
 
   if (!user.isDemo) {
     try {
+      const [membershipRows] = await db.query(
+        "SELECT is_premium, (premium_expiry IS NULL OR premium_expiry >= NOW()) AS premium_active FROM users WHERE id = ? LIMIT 1",
+        [user.id]
+      );
+      isPremium = hasActivePremium(membershipRows[0]);
       const [rows] = await db.query(
         `SELECT users.id, users.full_name, profiles.birth_place, photos.image_url
          FROM likes
@@ -71,7 +79,7 @@ export default async function LikesPage() {
             {likedUsers.map((profile) => (
               <article key={profile.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
                 {profile.image_url ? (
-                  <Image src={profile.image_url} alt="" width={480} height={320} sizes="(max-width: 768px) 100vw, 33vw" className="h-64 w-full object-cover" />
+                  <Image src={getProfileThumbnailUrl(profile.image_url, { blurred: !isPremium })} alt="" width={480} height={360} unoptimized sizes="(max-width: 768px) 100vw, 33vw" className="h-64 w-full object-cover" />
                 ) : (
                   <div className="flex h-64 items-center justify-center bg-gradient-to-br from-pink-50 to-violet-50 text-5xl text-pink-300" aria-label="No profile photo">♡</div>
                 )}

@@ -6,6 +6,8 @@ import jwt from "jsonwebtoken";
 import db from "@/lib/db";
 import cloudinary from "@/lib/cloudinary";
 import { notifyNewProfile } from "@/lib/notifications";
+import { hasActivePremium } from "@/services/user.service";
+import { getCloudinaryProfilePublicId, getProfileUploadOptions } from "@/lib/profile-image";
 
 export async function POST(request) {
   try {
@@ -28,6 +30,12 @@ export async function POST(request) {
     const about_me = formData.get("about_me");
 
     const photo = formData.get("photo");
+    if (photo && typeof photo !== "string" && photo.size > 15 * 1024 * 1024) {
+      return NextResponse.json({ message: "फोटो 15 MB पेक्षा लहान असावा." }, { status: 413 });
+    }
+    if (photo && typeof photo !== "string" && photo.size > 0 && !["image/jpeg", "image/png", "image/webp", "image/avif"].includes(photo.type)) {
+      return NextResponse.json({ message: "कृपया JPEG, PNG, WebP किंवा AVIF image निवडा." }, { status: 400 });
+    }
 
     const cookieStore = await cookies();
 
@@ -46,6 +54,19 @@ export async function POST(request) {
     );
 
     const userId = decoded.id;
+
+    if (photo && photo.size > 0) {
+      const [premiumRows] = await db.query(
+        "SELECT is_premium, (premium_expiry IS NULL OR premium_expiry >= NOW()) AS premium_active FROM users WHERE id = ? LIMIT 1",
+        [userId]
+      );
+      if (!hasActivePremium(premiumRows[0])) {
+        return NextResponse.json(
+          { message: "फोटो अपलोड करण्यासाठी Premium सदस्यत्व आवश्यक आहे." },
+          { status: 403 }
+        );
+      }
+    }
 
     await db.query(
       `
@@ -102,9 +123,7 @@ export async function POST(request) {
         (resolve, reject) => {
           cloudinary.uploader
             .upload_stream(
-              {
-                folder: "matrimony",
-              },
+              getProfileUploadOptions(),
               (error, result) => {
                 if (error) reject(error);
                 else resolve(result);
@@ -114,21 +133,19 @@ export async function POST(request) {
         }
       );
 
-      await db.query(
-        `
-        INSERT INTO photos
-        (
-          user_id,
-          image_url,
-          is_primary
-        )
-        VALUES (?, ?, 1)
-        `,
-        [
-          userId,
-          uploadResult.secure_url,
-        ]
-      );
+      const [oldPhotos] = await db.query("SELECT image_url FROM photos WHERE user_id = ?", [userId]);
+      if (oldPhotos.length) {
+        await db.query("UPDATE photos SET image_url = ?, is_primary = 1 WHERE user_id = ?", [uploadResult.secure_url, userId]);
+        await Promise.allSettled(oldPhotos.map((photoRow) => {
+          const publicId = getCloudinaryProfilePublicId(photoRow.image_url);
+          return publicId ? cloudinary.uploader.destroy(publicId, { resource_type: "image", invalidate: true }) : Promise.resolve();
+        }));
+      } else {
+        await db.query(
+          `INSERT INTO photos (user_id, image_url, is_primary) VALUES (?, ?, 1)`,
+          [userId, uploadResult.secure_url]
+        );
+      }
     }
 
     await notifyNewProfile(userId, full_name).catch((error) => {

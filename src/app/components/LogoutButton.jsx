@@ -1,6 +1,6 @@
 "use client";
 
-export default function LogoutButton() {
+export default function LogoutButton({ className }) {
   const handleLogout = async () => {
     await fetch("/api/logout", {
       method: "POST",
@@ -12,7 +12,7 @@ export default function LogoutButton() {
   return (
     <button
       onClick={handleLogout}
-      className="cursor-pointer rounded bg-red-100 p-3 text-left hover:bg-red-200"
+      className={className || "cursor-pointer rounded bg-red-100 p-3 text-left hover:bg-red-200"}
     >
       🚪 Logout
     </button>

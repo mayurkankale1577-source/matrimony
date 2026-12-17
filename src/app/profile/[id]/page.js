@@ -6,7 +6,7 @@ import db from "@/lib/db";
 import { getProfileById } from "@/services/profile.service";
 import MemberContactActions from "@/app/components/MemberContactActions";
 import { getContactState } from "@/lib/contact-access";
-import { getBlurredProfileImageUrl } from "@/lib/profile-image";
+import { getBlurredProfileImageUrl, getPremiumProfileImageUrl } from "@/lib/profile-image";
 import { hasActivePremium } from "@/services/user.service";
 import { normalizeCustomProfileFields } from "@/lib/custom-profile-fields";
 
@@ -101,10 +101,11 @@ export default async function ProfilePage({ params }) {
                 <div className="w-72 h-80 flex items-center justify-center rounded-2xl border-4 border-white bg-rose-100 text-7xl" aria-label="खाजगी प्रोफाइल">🔒</div>
               ) : isPremium && profile.image_url ? (
                 <Image
-                  src={profile.image_url}
+                  src={getPremiumProfileImageUrl(profile.image_url)}
                   alt={profile.user_full_name}
                   width={288}
                   height={320}
+                  unoptimized
                   sizes="(max-width: 768px) 100vw, 288px"
                   className="w-72 h-80 object-cover rounded-2xl border-4 border-white shadow-xl"
                 />
@@ -114,6 +115,7 @@ export default async function ProfilePage({ params }) {
                   alt="अस्पष्ट प्रोफाइल फोटो"
                   width={288}
                   height={320}
+                  unoptimized
                   sizes="(max-width: 768px) 100vw, 288px"
                   className="w-72 h-80 object-cover rounded-2xl border-4 border-white shadow-xl"
                 />

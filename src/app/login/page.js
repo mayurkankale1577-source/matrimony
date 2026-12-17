@@ -36,8 +36,11 @@ export default function LoginPage() {
     alert(translatedMessages[data.message] || data.message || "लॉगिन करता आले नाही.");
 
 if (res.ok) {
-  window.location.href =
-    "/dashboard";
+  const requestedPath = new URLSearchParams(window.location.search).get("next");
+  const destination = requestedPath?.startsWith("/") && !requestedPath.startsWith("//")
+    ? requestedPath
+    : "/dashboard";
+  window.location.href = destination;
 }
   };
 

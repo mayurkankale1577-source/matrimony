@@ -1,5 +1,7 @@
 import db from "@/lib/db";
 import { getDemoProfileById } from "@/lib/demo-profiles";
+import { getContactState } from "@/lib/contact-access";
+import { MAHARASHTRA_DISTRICTS, getDistrictFilterValues, getCanonicalDistrict } from "@/lib/maharashtra-districts";
 import { unstable_cache } from "next/cache";
 
 const DATABASE_CONNECTION_ERROR_CODES = new Set([
@@ -20,17 +22,94 @@ async function getProfileListColumnSets() {
      WHERE TABLE_SCHEMA = DATABASE()
        AND TABLE_NAME IN ('profiles', 'photos', 'users')`
   );
-  const sets = {
-    profiles: new Set(),
-    photos: new Set(),
-    users: new Set(),
+  const columnsByTable = {
+    profiles: [],
+    photos: [],
+    users: [],
   };
   for (const column of columns) {
     const tableKey = String(column.TABLE_NAME || "").toLowerCase();
-    if (sets[tableKey]) sets[tableKey].add(String(column.COLUMN_NAME).toLowerCase());
+    if (columnsByTable[tableKey]) columnsByTable[tableKey].push(String(column.COLUMN_NAME).toLowerCase());
   }
-  return sets;
+  return columnsByTable;
 }
+
+const getCachedProfileListColumnSets = unstable_cache(
+  getProfileListColumnSets,
+  ["profile-list-column-sets-v1"],
+  { revalidate: 300, tags: ["profile-schema"] }
+);
+
+async function queryProfilePageRows(
+  gender,
+  district,
+  page,
+  pageSize,
+  excludeUserId,
+  filterBlockedMembers,
+  profileColumnNames,
+  photoColumnNames,
+  userColumnNames
+) {
+  const profileColumns = new Set(profileColumnNames);
+  const photoColumns = new Set(photoColumnNames);
+  const userColumns = new Set(userColumnNames);
+  const profileField = (name) => profileColumns.has(name) ? `profiles.${name}` : `NULL AS ${name}`;
+  const visibilityField = profileColumns.has("visibility") ? "profiles.visibility" : "'public' AS visibility";
+  const profileForField = profileColumns.has("profile_for") ? "profiles.profile_for" : "'self' AS profile_for";
+  const imageField = photoColumns.has("image_url") && photoColumns.has("user_id")
+    ? `(SELECT profile_photo.image_url FROM photos AS profile_photo WHERE profile_photo.user_id = users.id${photoColumns.has("is_primary") ? " AND profile_photo.is_primary = 1" : ""}${photoColumns.has("id") ? " ORDER BY profile_photo.id DESC" : ""} LIMIT 1) AS image_url`
+    : "NULL AS image_url";
+  let sql = `
+    SELECT
+      users.id,
+      users.full_name,
+      ${userColumns.has("gender") ? "users.gender" : "NULL AS gender"},
+      ${profileField("birth_place")},
+      ${profileField("district")},
+      ${profileField("occupation")},
+      ${profileField("education")},
+      ${visibilityField},
+      ${profileForField},
+      ${imageField}
+    FROM users
+    INNER JOIN profiles ON users.id = profiles.user_id
+    WHERE 1 = 1
+  `;
+  const params = [];
+  if (userColumns.has("role")) sql += " AND LOWER(COALESCE(users.role, 'user')) <> 'admin'";
+  if (gender) {
+    if (userColumns.has("gender")) {
+      sql += " AND LOWER(users.gender) = ?";
+      params.push(gender);
+    } else {
+      sql += " AND 1 = 0";
+    }
+  }
+  if (district) {
+    sql += profileColumns.has("district") ? " AND LOWER(TRIM(profiles.district)) IN (?)" : " AND 1 = 0";
+    if (profileColumns.has("district")) params.push(getDistrictFilterValues(district).map((value) => value.toLocaleLowerCase("mr-IN")));
+  }
+  if (filterBlockedMembers && excludeUserId) {
+    sql += ` AND NOT EXISTS (
+      SELECT 1 FROM user_blocks AS blocked
+      WHERE (blocked.blocker_id = ? AND blocked.blocked_id = users.id)
+         OR (blocked.blocker_id = users.id AND blocked.blocked_id = ?)
+    )`;
+    params.push(excludeUserId, excludeUserId);
+  }
+  sql += " ORDER BY users.id DESC LIMIT ? OFFSET ?";
+  params.push(pageSize + 1, (page - 1) * pageSize);
+
+  const [rows] = await db.query(sql, params);
+  return rows.map((row) => ({ ...row }));
+}
+
+const getCachedProfilePageRows = unstable_cache(
+  queryProfilePageRows,
+  ["profile-page-rows-v1"],
+  { revalidate: 60, tags: ["public-profiles"] }
+);
 
 const getCachedProfiles = unstable_cache(
   async (gender, district) => {
@@ -77,7 +156,14 @@ const getCachedDistricts = unstable_cache(
       AND district <> ''
       ORDER BY district
     `);
-    return rows;
+    const registeredDistricts = new Set(
+      rows
+        .map((row) => getCanonicalDistrict(row.district))
+        .filter(Boolean)
+    );
+    return MAHARASHTRA_DISTRICTS
+      .filter((district) => registeredDistricts.has(district))
+      .map((district) => ({ district }));
   },
   ["profile-districts-v1"],
   { revalidate: 3600, tags: ["public-profiles"] }
@@ -99,81 +185,43 @@ export async function getProfilesPage(filters = {}, { page = 1, pageSize = 9, ex
   const safePageSize = Math.min(24, Math.max(1, Number.parseInt(pageSize, 10) || 9));
   const gender = String(filters.gender || "").trim().toLowerCase().slice(0, 30);
   const district = String(filters.district || "").trim().slice(0, 100);
-  const offset = (safePage - 1) * safePageSize;
 
   async function queryPage({ profileColumns, photoColumns, userColumns, filterBlockedMembers }) {
-    const profileField = (name) => profileColumns.has(name) ? `profiles.${name}` : `NULL AS ${name}`;
-    const visibilityField = profileColumns.has("visibility") ? "profiles.visibility" : "'public' AS visibility";
-    const profileForField = profileColumns.has("profile_for") ? "profiles.profile_for" : "'self' AS profile_for";
-    const imageField = photoColumns.has("image_url") && photoColumns.has("user_id")
-      ? `(SELECT profile_photo.image_url FROM photos AS profile_photo WHERE profile_photo.user_id = users.id${photoColumns.has("is_primary") ? " AND profile_photo.is_primary = 1" : ""}${photoColumns.has("id") ? " ORDER BY profile_photo.id DESC" : ""} LIMIT 1) AS image_url`
-      : "NULL AS image_url";
-    let sql = `
-      SELECT
-        users.id,
-        users.full_name,
-        ${userColumns.has("gender") ? "users.gender" : "NULL AS gender"},
-        ${profileField("birth_place")},
-        ${profileField("district")},
-        ${profileField("occupation")},
-        ${profileField("education")},
-        ${visibilityField},
-        ${profileForField},
-        ${imageField}
-      FROM users
-      INNER JOIN profiles ON users.id = profiles.user_id
-      WHERE 1 = 1
-    `;
-    const params = [];
-    if (userColumns.has("role")) {
-      sql += " AND LOWER(COALESCE(users.role, 'user')) <> 'admin'";
-    }
-    if (gender) {
-      if (userColumns.has("gender")) {
-        sql += " AND LOWER(users.gender) = ?";
-        params.push(gender);
-      } else {
-        sql += " AND 1 = 0";
-      }
-    }
-    if (district) {
-      sql += profileColumns.has("district") ? " AND profiles.district = ?" : " AND 1 = 0";
-      if (profileColumns.has("district")) params.push(district);
-    }
-    if (filterBlockedMembers && excludeUserId) {
-      sql += ` AND NOT EXISTS (
-        SELECT 1 FROM user_blocks AS blocked
-        WHERE (blocked.blocker_id = ? AND blocked.blocked_id = users.id)
-           OR (blocked.blocker_id = users.id AND blocked.blocked_id = ?)
-      )`;
-      params.push(excludeUserId, excludeUserId);
-    }
-    sql += " ORDER BY users.id DESC LIMIT ? OFFSET ?";
-    params.push(safePageSize + 1, offset);
-
-    const [rows] = await db.query(sql, params);
-    return rows;
+    const query = filterBlockedMembers
+      ? queryProfilePageRows
+      : getCachedProfilePageRows;
+    return query(
+      gender,
+      district,
+      safePage,
+      safePageSize,
+      excludeUserId,
+      filterBlockedMembers,
+      [...profileColumns].sort(),
+      [...photoColumns].sort(),
+      [...userColumns].sort()
+    );
   }
 
   let rows;
   try {
-    const columnSets = await getProfileListColumnSets();
+    const columnSets = await getCachedProfileListColumnSets();
     rows = await queryPage({
       filterBlockedMembers: Boolean(excludeUserId),
-      profileColumns: columnSets.profiles,
-      photoColumns: columnSets.photos,
-      userColumns: columnSets.users,
+      profileColumns: new Set(columnSets.profiles),
+      photoColumns: new Set(columnSets.photos),
+      userColumns: new Set(columnSets.users),
     });
   } catch (error) {
     // Keep profile browsing available on databases that have not yet had the block migration applied.
     if (excludeUserId && ["ER_NO_SUCH_TABLE", "ER_BAD_TABLE_ERROR"].includes(error.code)) {
       try {
-        const columnSets = await getProfileListColumnSets();
+        const columnSets = await getCachedProfileListColumnSets();
         rows = await queryPage({
           filterBlockedMembers: false,
-          profileColumns: columnSets.profiles,
-          photoColumns: columnSets.photos,
-          userColumns: columnSets.users,
+          profileColumns: new Set(columnSets.profiles),
+          photoColumns: new Set(columnSets.photos),
+          userColumns: new Set(columnSets.users),
         });
       } catch (fallbackError) {
         console.error("getProfilesPage fallback Error:", fallbackError.code || fallbackError.message);
@@ -196,6 +244,49 @@ export async function getProfilesPage(filters = {}, { page = 1, pageSize = 9, ex
     hasMore: rows.length > safePageSize,
     databaseAvailable: true,
   };
+}
+
+export async function attachAccessibleProfilePhones(profiles, viewerId, isPremium) {
+  if (!profiles?.length) return profiles || [];
+  if (!viewerId) {
+    return profiles.map((profile) => ({
+      ...profile,
+      mobile: "",
+      contactAllowed: profile.visibility !== "private",
+    }));
+  }
+
+  try {
+    const ids = [...new Set(profiles.map((profile) => Number(profile.id)).filter((id) => Number.isSafeInteger(id) && id > 0))];
+    if (!ids.length) return profiles;
+    const [rows] = await db.query(
+      `SELECT user_id, mobile, visibility FROM profiles WHERE user_id IN (?)`,
+      [ids]
+    );
+    const phones = new Map();
+    const contactAllowed = new Map();
+    await Promise.all(rows.map(async (row) => {
+      const targetId = Number(row.user_id);
+      if (row.visibility === "private") {
+        try {
+          const state = await getContactState(viewerId, targetId);
+          if (state.blocked || state.requestStatus !== "accepted") return;
+        } catch {
+          return;
+        }
+      }
+      contactAllowed.set(targetId, true);
+      if (isPremium && row.mobile) phones.set(targetId, row.mobile);
+    }));
+    return profiles.map((profile) => ({
+      ...profile,
+      mobile: phones.get(Number(profile.id)) || "",
+      contactAllowed: contactAllowed.get(Number(profile.id)) || false,
+    }));
+  } catch (error) {
+    console.error("Profile phone lookup failed:", error.code || error.message);
+    return profiles.map((profile) => ({ ...profile, mobile: "", contactAllowed: false }));
+  }
 }
 
 export async function getProfileById(id) {

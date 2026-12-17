@@ -3,10 +3,10 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { verifyToken } from "@/lib/auth";
 import db from "@/lib/db";
-import { getProfilesPage, getLikedProfileIds } from "@/services/profile.service";
+import { getProfilesPage, getLikedProfileIds, attachAccessibleProfilePhones } from "@/services/profile.service";
 import ProfileGrid from "@/app/components/ProfileGrid";
 import { getDemoProfiles } from "@/lib/demo-profiles";
-import { getBlurredProfileImageUrl } from "@/lib/profile-image";
+import { getProfileThumbnailUrl } from "@/lib/profile-image";
 import { hasActivePremium } from "@/services/user.service";
 
 export default async function Home({ searchParams }) {
@@ -68,6 +68,10 @@ export default async function Home({ searchParams }) {
     }
   }
 
+  if (currentUser && !currentUser.isDemo && isPremium) {
+    profiles = await attachAccessibleProfilePhones(profiles, Number(currentUser.id), isPremium);
+  }
+
   // Only send original photo URLs to a signed-in Premium member. Public and
   // free-member home pages receive Cloudinary's permanently blurred variant.
   profiles = profiles.map((profile) => ({
@@ -75,8 +79,8 @@ export default async function Home({ searchParams }) {
     image_url: profile.visibility === "private"
       ? ""
       : isPremium
-        ? (profile.image_url || "")
-        : getBlurredProfileImageUrl(profile.image_url),
+        ? getProfileThumbnailUrl(profile.image_url)
+        : getProfileThumbnailUrl(profile.image_url, { blurred: true }),
   }));
   let likedIds = [];
 
@@ -150,6 +154,41 @@ export default async function Home({ searchParams }) {
         </div>
       </section>
 
+      {/* Profiles */}
+
+      <section className="max-w-6xl mx-auto px-4 pt-4 pb-16 md:py-16">
+        <ProfileFilters />
+        <h3 className="text-3xl font-bold mb-3">
+          {profiles.length > 0 ? "नवीन प्रोफाइल" : databaseAvailable ? "नवीन प्रोफाइल" : "उदाहरण प्रोफाइल"}
+        </h3>
+        {!databaseAvailable && (
+          <p className="mb-8 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+            ही पाच प्रोफाइल फक्त डेमो दाखवण्यासाठी काल्पनिक नमुने आहेत. ती वास्तविक सदस्यांची प्रोफाइल नाहीत.
+          </p>
+        )}
+        {databaseAvailable && profiles.length === 0 && (
+          <p className={`mb-8 rounded-lg p-4 text-sm ${profilesLoadError ? "border border-rose-300 bg-rose-50 text-rose-900" : "border border-slate-200 bg-white text-slate-700"}`}>
+            {profilesLoadError
+              ? `प्रोफाइल लोड करता आली नाही. ${profilesLoadErrorDetail || "Database schema आणि server logs तपासा."}`
+              : filters.gender || filters.district
+                ? "या शोधासाठी प्रोफाइल सापडल्या नाहीत."
+                : "अजून कोणत्याही सदस्याने प्रोफाइल तयार केलेली नाही."}
+          </p>
+        )}
+
+        <ProfileGrid
+          initialProfiles={profiles}
+          demoProfiles={getDemoProfiles()}
+          initialHasMore={hasMoreProfiles}
+          databaseAvailable={databaseAvailable}
+          filters={filters}
+          currentUserId={currentUser?.isDemo ? null : currentUser?.id || null}
+          isLoggedIn={Boolean(currentUser)}
+          isPremium={isPremium}
+          likedIds={likedIds.map(Number)}
+        />
+      </section>
+
       <section className="bg-slate-50 py-12">
         <div className="mx-auto max-w-6xl px-4">
           <div className="max-w-3xl">
@@ -181,41 +220,6 @@ export default async function Home({ searchParams }) {
             माहिती कशी वापरली जाते हे <Link href="/privacy-policy" className="font-semibold text-pink-700 underline">गोपनीयता धोरणात</Link> वाचा. मदतीसाठी <Link href="/contact-us" className="font-semibold text-pink-700 underline">आमच्याशी संपर्क करा</Link>.
           </p>
         </div>
-      </section>
-
-      {/* Profiles */}
-
-      <section className="max-w-6xl mx-auto px-4 py-16">
-        <ProfileFilters />
-        <h3 className="text-3xl font-bold mb-3">
-          {profiles.length > 0 ? "नवीन प्रोफाइल" : databaseAvailable ? "नवीन प्रोफाइल" : "उदाहरण प्रोफाइल"}
-        </h3>
-        {!databaseAvailable && (
-          <p className="mb-8 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
-            ही पाच प्रोफाइल फक्त डेमो दाखवण्यासाठी काल्पनिक नमुने आहेत. ती वास्तविक सदस्यांची प्रोफाइल नाहीत.
-          </p>
-        )}
-        {databaseAvailable && profiles.length === 0 && (
-          <p className={`mb-8 rounded-lg p-4 text-sm ${profilesLoadError ? "border border-rose-300 bg-rose-50 text-rose-900" : "border border-slate-200 bg-white text-slate-700"}`}>
-            {profilesLoadError
-              ? `प्रोफाइल लोड करता आली नाही. ${profilesLoadErrorDetail || "Database schema आणि server logs तपासा."}`
-              : filters.gender || filters.district
-                ? "या शोधासाठी प्रोफाइल सापडल्या नाहीत."
-                : "अजून कोणत्याही सदस्याने प्रोफाइल तयार केलेली नाही."}
-          </p>
-        )}
-
-        <ProfileGrid
-          initialProfiles={profiles}
-          demoProfiles={getDemoProfiles()}
-          initialHasMore={hasMoreProfiles}
-          databaseAvailable={databaseAvailable}
-          filters={filters}
-          currentUserId={currentUser?.isDemo ? null : currentUser?.id || null}
-          isLoggedIn={Boolean(currentUser)}
-          isPremium={isPremium}
-          likedIds={likedIds.map(Number)}
-        />
       </section>
 
       <section className="border-y border-pink-100 bg-gradient-to-br from-pink-50 via-white to-violet-50 py-12">

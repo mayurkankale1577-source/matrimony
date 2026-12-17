@@ -1,13 +1,18 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { PROFILE_FOR_OPTIONS } from "@/lib/profile-for";
 import { normalizeCustomProfileFields } from "@/lib/custom-profile-fields";
+import { MAHARASHTRA_DISTRICTS, getCanonicalDistrict } from "@/lib/maharashtra-districts";
+import { compressProfilePhoto } from "@/lib/compress-profile-photo";
+import { getPremiumProfileImageUrl } from "@/lib/profile-image";
 
 export default function ProfilePage() {
   const [loading, setLoading] = useState(true);
   const [isDemo, setIsDemo] = useState(false);
+  const [isPremium, setIsPremium] = useState(false);
 
   const [form, setForm] = useState({
     full_name: "",
@@ -48,6 +53,9 @@ export default function ProfilePage() {
   });
 
   const [photo, setPhoto] = useState(null);
+  const [photoOriginalBytes, setPhotoOriginalBytes] = useState(0);
+  const [photoOptimizing, setPhotoOptimizing] = useState(false);
+  const [photoError, setPhotoError] = useState("");
   const [removePhoto, setRemovePhoto] = useState(false);
 
   useEffect(() => {
@@ -60,6 +68,7 @@ export default function ProfilePage() {
 
       const data = await res.json();
       setIsDemo(Boolean(data.isDemo));
+      setIsPremium(Boolean(data.isPremium));
 
       if (data.profile) {
         setForm({
@@ -70,7 +79,7 @@ export default function ProfilePage() {
             ? data.profile.birth_date.split("T")[0]
             : "",
           birth_place: data.profile.birth_place || "",
-          district: data.profile.district || "",
+          district: getCanonicalDistrict(data.profile.district) || "",
           religion: data.profile.religion || "",
           profile_for: data.profile.profile_for || "self",
           visibility: data.profile.visibility || "public",
@@ -249,6 +258,8 @@ export default function ProfilePage() {
     return <div className="p-10 text-center">Loading...</div>;
   }
 
+  const canUploadPhoto = isPremium && !isDemo;
+
   return (
   <div className="min-h-screen bg-gray-100 py-10 px-4">
     <div className="max-w-6xl mx-auto bg-white rounded-2xl shadow-xl overflow-hidden">
@@ -278,20 +289,24 @@ export default function ProfilePage() {
     <div className="relative">
 
       <Image
-        src={form.image_url}
+        src={getPremiumProfileImageUrl(form.image_url, { width: 480, height: 480 })}
         alt="Profile"
         width={192}
         height={192}
         sizes="192px"
+        unoptimized
         className="w-48 h-48 rounded-full object-cover border-4 border-pink-500 shadow-xl"
       />
 
-      <label
-        htmlFor="photo-upload"
-        className="absolute bottom-2 right-2 w-12 h-12 bg-pink-600 text-white rounded-full flex items-center justify-center cursor-pointer shadow-lg hover:bg-pink-700 transition"
-      >
-        📷
-      </label>
+      {canUploadPhoto && (
+        <label
+          htmlFor="photo-upload"
+          className="absolute bottom-2 right-2 w-12 h-12 bg-pink-600 text-white rounded-full flex items-center justify-center cursor-pointer shadow-lg hover:bg-pink-700 transition"
+          title="फोटो बदला"
+        >
+          📷
+        </label>
+      )}
 
     </div>
 
@@ -317,6 +332,11 @@ export default function ProfilePage() {
     >
       फोटो काढून टाका
     </button>
+    {!canUploadPhoto && !isDemo && (
+      <p className="mt-3 max-w-sm text-center text-sm text-amber-800">
+        फोटो अपलोड किंवा बदलण्यासाठी <Link href="/dashboard/premium" className="font-semibold underline">Premium सदस्यत्व</Link> आवश्यक आहे. बाकी प्रोफाइल माहिती मोफत अपडेट करू शकता.
+      </p>
+    )}
   </>
 ) : (
   <>
@@ -324,26 +344,52 @@ export default function ProfilePage() {
       No Photo
     </div>
 
-    <label
-      htmlFor="photo-upload"
-      className="mt-4 bg-pink-600 hover:bg-pink-700 text-white px-5 py-2 rounded-lg cursor-pointer"
-    >
-      फोटो अपलोड करा
-    </label>
+    {canUploadPhoto ? (
+      <label
+        htmlFor="photo-upload"
+        className="mt-4 bg-pink-600 hover:bg-pink-700 text-white px-5 py-2 rounded-lg cursor-pointer"
+      >
+        फोटो अपलोड करा
+      </label>
+    ) : !isDemo ? (
+      <div className="mt-4 text-center">
+        <p className="text-sm text-gray-600">फोटो अपलोड करण्यासाठी Premium सदस्यत्व आवश्यक आहे.</p>
+        <Link href="/dashboard/premium" className="mt-2 inline-flex rounded-lg bg-pink-600 px-5 py-2 font-semibold text-white hover:bg-pink-700">Premium पहा</Link>
+      </div>
+    ) : null}
   </>
 )}
 
 <input
   id="photo-upload"
   type="file"
-  accept="image/*"
+  accept="image/jpeg,image/png,image/webp,image/avif"
+  disabled={!canUploadPhoto}
   className="hidden"
-  onChange={(e) => setPhoto(e.target.files[0])}
+  onChange={async (e) => {
+    const selectedFile = e.target.files?.[0];
+    if (!canUploadPhoto || !selectedFile) return;
+    setPhotoError("");
+    setPhotoOptimizing(true);
+    setPhotoOriginalBytes(selectedFile.size);
+    try {
+      setPhoto(await compressProfilePhoto(selectedFile));
+    } catch (error) {
+      setPhoto(null);
+      setPhotoError(error.message || "फोटो optimize करता आली नाही.");
+    } finally {
+      setPhotoOptimizing(false);
+      e.target.value = "";
+    }
+  }}
 />
 
+{photoOptimizing && <p role="status" className="mt-3 text-sm text-slate-600">फोटो कमी आकारात optimize करत आहे…</p>}
+{photoError && <p role="alert" className="mt-3 text-sm text-rose-700">{photoError}</p>}
 {photo && (
   <p className="mt-3 text-sm text-gray-600">
-    निवडलेली फाइल: {photo.name}
+    Optimize केलेली फोटो: {Math.ceil(photo.size / 1024)} KB
+    {photoOriginalBytes > photo.size && ` (आधी ${Math.ceil(photoOriginalBytes / 1024)} KB)`}
   </p>
 )}
 
@@ -409,13 +455,17 @@ className="space-y-10"
       ज़िला
       </label>
 
-      <input
+      <select
         name="district"
         value={form.district}
         onChange={handleChange}
-        placeholder="ज़िला"
         className="w-full border rounded-lg p-3"
-      />
+      >
+        <option value="">जिल्हा निवडा</option>
+        {MAHARASHTRA_DISTRICTS.map((district) => (
+          <option key={district} value={district}>{district}</option>
+        ))}
+      </select>
     </div>
 
     <div>
@@ -800,10 +850,10 @@ className="space-y-10"
 </div>
           <button
             type="submit"
-            disabled={isDemo}
+            disabled={isDemo || photoOptimizing}
             className="w-full rounded-xl bg-pink-600 py-4 text-lg font-semibold text-white hover:bg-pink-700 disabled:cursor-not-allowed disabled:bg-gray-400"
           >
-              {isDemo ? "डेमो प्रोफाइल — फक्त पाहण्यासाठी" : "प्रोफाइल अपडेट करा"}
+              {isDemo ? "डेमो प्रोफाइल — फक्त पाहण्यासाठी" : photoOptimizing ? "फोटो optimize होत आहे…" : "प्रोफाइल अपडेट करा"}
           </button>
         </form>
       </div>

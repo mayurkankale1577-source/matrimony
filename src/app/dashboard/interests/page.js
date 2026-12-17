@@ -6,6 +6,9 @@ import {
 } from "@/services/profile.service";
 import Link from "next/link";
 import Image from "next/image";
+import db from "@/lib/db";
+import { hasActivePremium } from "@/services/user.service";
+import { getProfileThumbnailUrl } from "@/lib/profile-image";
 
 export default async function InterestsPage() {
   const cookieStore =
@@ -20,6 +23,19 @@ export default async function InterestsPage() {
 
   const user =
     verifyToken(token);
+
+  let isPremium = false;
+  if (!user.isDemo) {
+    try {
+      const [membershipRows] = await db.query(
+        "SELECT is_premium, (premium_expiry IS NULL OR premium_expiry >= NOW()) AS premium_active FROM users WHERE id = ? LIMIT 1",
+        [user.id]
+      );
+      isPremium = hasActivePremium(membershipRows[0]);
+    } catch (error) {
+      console.error("Premium status lookup failed:", error.code || error.message);
+    }
+  }
 
   const profiles =
     await getInterestedInMe(
@@ -48,7 +64,7 @@ export default async function InterestsPage() {
           >
 
             {profile.image_url ? (
-              <Image src={profile.image_url} alt="" width={480} height={384} sizes="(max-width: 768px) 100vw, 33vw" className="h-72 w-full object-cover" />
+              <Image src={getProfileThumbnailUrl(profile.image_url, { blurred: !isPremium })} alt="" width={480} height={360} unoptimized sizes="(max-width: 768px) 100vw, 33vw" className="h-72 w-full object-cover" />
             ) : (
               <div className="flex h-72 items-center justify-center bg-pink-50 text-5xl text-pink-300" aria-label="No profile photo">♡</div>
             )}

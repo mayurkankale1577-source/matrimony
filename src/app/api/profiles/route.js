@@ -4,11 +4,11 @@ import { verifyToken } from "@/lib/auth";
 import db from "@/lib/db";
 import { hasActivePremium } from "@/services/user.service";
 import {
-  getProfiles,
   getProfilesPage,
   getDistricts,
+  attachAccessibleProfilePhones,
 } from "@/services/profile.service";
-import { getBlurredProfileImageUrl } from "@/lib/profile-image";
+import { getProfileThumbnailUrl } from "@/lib/profile-image";
 
 export async function GET(request) {
   try {
@@ -21,7 +21,7 @@ export async function GET(request) {
       return NextResponse.json({
         success: true,
         data: districts,
-      });
+      }, { headers: { "Cache-Control": "public, max-age=60, stale-while-revalidate=300" } });
     }
 
     // Profile Listing
@@ -30,7 +30,7 @@ export async function GET(request) {
       district: searchParams.get("district") || "",
     };
 
-    const pageParam = searchParams.get("page");
+    const requestedPage = Math.max(1, Number.parseInt(searchParams.get("page") || "1", 10) || 1);
     const cookieStore = await cookies();
     const token = cookieStore.get("token")?.value;
     let user = null;
@@ -46,41 +46,49 @@ export async function GET(request) {
         console.error("Profile listing membership lookup failed:", error.code || error.message);
       }
     }
-    let profiles;
-    let hasMore;
-    if (pageParam !== null) {
-      let excludeUserId = null;
-      if (user && !user.isDemo) excludeUserId = Number(user.id);
-      const result = await getProfilesPage(filters, {
-        page: pageParam,
-        pageSize: 9,
-        excludeUserId,
-      });
-      if (!result.databaseAvailable) {
-        return NextResponse.json(
-          { success: false, message: "Database is temporarily unavailable." },
-          { status: 503 }
-        );
+    if (requestedPage > 1) {
+      if (!user) {
+        return NextResponse.json({ success: false, message: "अधिक प्रोफाइल पाहण्यासाठी लॉगिन करा." }, { status: 401 });
       }
-      profiles = result.profiles;
-      hasMore = result.hasMore;
-    } else {
-      profiles = await getProfiles(filters);
+      if (user.isDemo || !isPremium) {
+        return NextResponse.json({ success: false, message: "अधिक प्रोफाइल पाहण्यासाठी Premium सदस्यत्व आवश्यक आहे." }, { status: 403 });
+      }
+    }
+
+    const result = await getProfilesPage(filters, {
+      page: requestedPage,
+      pageSize: 9,
+      excludeUserId: user && !user.isDemo ? Number(user.id) : null,
+    });
+    if (!result.databaseAvailable) {
+      return NextResponse.json(
+        { success: false, message: "Database is temporarily unavailable." },
+        { status: 503 }
+      );
+    }
+    let profiles = result.profiles;
+    const hasMore = result.hasMore;
+    if (user && !user.isDemo && isPremium) {
+      profiles = await attachAccessibleProfilePhones(profiles, Number(user.id), isPremium);
     }
     const publicProfiles = profiles.map((profile) => ({
       ...profile,
       image_url: profile.visibility === "private"
         ? ""
         : isPremium
-          ? (profile.image_url || "")
-          : getBlurredProfileImageUrl(profile.image_url),
+          ? getProfileThumbnailUrl(profile.image_url)
+          : getProfileThumbnailUrl(profile.image_url, { blurred: true }),
     }));
+
+    const cacheControl = !user && requestedPage === 1
+      ? "public, max-age=60, stale-while-revalidate=300"
+      : "private, no-store, max-age=0";
 
     return NextResponse.json({
       success: true,
       data: publicProfiles,
-      ...(pageParam !== null ? { hasMore } : {}),
-    }, { headers: { "Cache-Control": "private, no-store, max-age=0" } });
+      hasMore,
+    }, { headers: { "Cache-Control": cacheControl } });
 
   } catch (error) {
     console.error("Profiles API Error:", error);

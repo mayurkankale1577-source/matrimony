@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import LogoutButton from "@/app/components/LogoutButton";
 
 export default function MobileMenu({
   loggedIn,
@@ -94,53 +95,7 @@ export default function MobileMenu({
                 📊 Dashboard
               </Link>
 
-              <Link
-                href="/dashboard/profile"
-                className="p-4 border-b"
-                onClick={() =>
-                  setOpen(false)
-                }
-              >
-                👤 My Profile
-              </Link>
-
-              <Link
-                href="/dashboard/likes"
-                className="p-4 border-b"
-                onClick={() =>
-                  setOpen(false)
-                }
-              >
-                ❤️ Likes
-              </Link>
-
-              <Link
-                href="/dashboard/interests"
-                className="p-4 border-b"
-                onClick={() =>
-                  setOpen(false)
-                }
-              >
-                💖 Interested In Me
-              </Link>
-
-              <Link
-                href="/dashboard/messages"
-                className="p-4 border-b"
-                onClick={() =>
-                  setOpen(false)
-                }
-              >
-                💬 Messages
-              </Link>
-
-              <Link
-                href="/dashboard/contact-requests"
-                className="p-4 border-b"
-                onClick={() => setOpen(false)}
-              >
-                🛡️ Contact Requests
-              </Link>
+              <LogoutButton className="w-full border-b p-4 text-left hover:bg-rose-50" />
             </>
           ) : (
             <>
